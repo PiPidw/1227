@@ -1,0 +1,3945 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Port Morrow · 海港快递（昼夜循环 + 多车型 + 联机版）</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --panel-bg: rgba(12, 21, 27, .74);
+    --panel-border: rgba(150, 205, 215, .15);
+    --panel-border-strong: rgba(150, 205, 215, .3);
+    --accent-cyan: #5ce1e6;
+    --accent-gold: #ffd98a;
+    --accent-green: #5fd18b;
+    --accent-orange: #ffb347;
+    --accent-red: #ff6b6b;
+    --accent-blue: #6ba8ff;
+    --accent-purple: #c792ea;
+    --text-primary: #eef4f3;
+    --text-secondary: #a4bcc2;
+    --text-muted: #6b878e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a1216;
+    font-family:"Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+  #game{position:fixed;inset:0;display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none;user-select:none;
+    color:var(--text-primary);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .panel{position:absolute;background:var(--panel-bg);border:1px solid var(--panel-border);
+    border-radius:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 32px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);}
+  #p-left{left:18px; top:18px; width:232px; padding:14px 16px 13px;}
+  .cash-block{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px;}
+  .cash-label{font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--text-muted);}
+  .cash-value{font-size:24px; font-weight:700; color:var(--accent-gold);
+    font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1;}
+  .bar-row{display:flex; align-items:center; gap:8px; margin-bottom:7px;}
+  .bar-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--text-muted); width:30px; flex:none;}
+  .bar-track{flex:1; height:6px; border-radius:4px;
+    background:rgba(255,255,255,.09); overflow:hidden;}
+  .bar-fill{height:100%; width:100%; border-radius:4px;
+    transition:width .3s ease, background .3s ease;}
+  .bar-fill.green{background:var(--accent-green)}
+  .bar-fill.blue{background:var(--accent-blue)}
+  .bar-val{font-size:11px; color:var(--text-secondary); width:32px;
+    text-align:right; font-variant-numeric:tabular-nums; flex:none;}
+  .divider{height:1px; background:rgba(255,255,255,.07); margin:10px 0 9px}
+  .clock-row{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px;}
+  .clock-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-muted);}
+  .clock-val{font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;
+    color:var(--accent-cyan); letter-spacing:.06em;}
+  .speed-row{display:flex; align-items:baseline; gap:5px; margin-bottom:5px;}
+  .speed-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--text-muted); margin-right:auto;}
+  .speed-val{font-size:20px; font-weight:700; font-variant-numeric:tabular-nums;
+    line-height:1; color:var(--text-primary);}
+  .speed-unit{font-size:10.5px; color:var(--text-muted); letter-spacing:.05em}
+  .speed-track{height:5px; border-radius:4px; background:rgba(255,255,255,.09); overflow:hidden;}
+  .speed-fill{height:100%; width:0%; border-radius:4px; background:var(--accent-cyan);
+    transition:width .12s linear, background .3s ease;}
+  #p-right{right:18px; top:18px; width:230px; padding:13px 16px;}
+  .radio-line{display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700;
+    letter-spacing:.1em; color:#7fe8d6; margin-bottom:3px;}
+  .radio-dot{width:7px; height:7px; border-radius:50%; background:#5ce1e6; flex:none;
+    animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.35; transform:scale(.8)} 50%{opacity:1; transform:scale(1.2)}}
+  .radio-sub{font-size:10.5px; color:var(--text-muted); letter-spacing:.05em; margin-bottom:10px;}
+  .ctrl-row{display:flex; align-items:center; gap:5px; padding-top:9px;
+    border-top:1px solid rgba(255,255,255,.07); pointer-events:auto; margin-top:2px;}
+  .ctrl-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--text-muted); margin-right:auto;}
+  .ctrl-btn{font-size:11px; font-weight:600; letter-spacing:.03em; padding:4px 8px;
+    border-radius:7px; border:1px solid rgba(160,210,220,.18);
+    background:rgba(255,255,255,.04); color:var(--text-secondary); cursor:pointer;
+    transition:all .16s ease; font-family:inherit;}
+  .ctrl-btn:hover{background:rgba(255,255,255,.09); color:var(--text-primary);
+    border-color:rgba(160,210,220,.32);}
+  .ctrl-btn.active{background:rgba(92,225,230,.16); color:var(--accent-cyan);
+    border-color:rgba(92,225,230,.55); box-shadow:0 0 10px rgba(92,225,230,.18);}
+  .ctrl-btn.extreme.active{
+    background:linear-gradient(135deg, rgba(255,150,80,.25), rgba(255,210,120,.2));
+    color:#ffd28a; border-color:rgba(255,190,90,.7);
+    box-shadow:0 0 12px rgba(255,180,80,.35), inset 0 0 8px rgba(255,210,120,.12);
+  }
+  .time-row{margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.07);
+    display:flex; gap:5px; pointer-events:auto;}
+  .time-btn{flex:1; font-size:11px; font-weight:600; padding:5px 0;
+    border-radius:7px; border:1px solid rgba(160,210,220,.18);
+    background:rgba(255,255,255,.04); color:var(--text-secondary); cursor:pointer;
+    transition:all .16s ease; font-family:inherit;}
+  .time-btn:hover{background:rgba(255,255,255,.09); color:var(--text-primary);}
+  .time-btn.active{background:rgba(255,210,140,.18); color:#ffd28a;
+    border-color:rgba(255,190,110,.55); box-shadow:0 0 8px rgba(255,190,110,.2);}
+  .net-row{display:flex; align-items:center; gap:5px; margin-top:8px; padding-top:8px;
+    border-top:1px solid rgba(255,255,255,.07); pointer-events:auto;}
+  .net-row input{width:62px; border-radius:7px; border:1px solid rgba(160,210,220,.18);
+    background:rgba(255,255,255,.04); color:#a4bcc2; font-size:11px;
+    padding:4px 6px; text-align:center; font-family:inherit; outline:none;
+    text-transform:uppercase;}
+  .net-row input:focus{border-color:rgba(92,225,230,.55); color:#eef4f3;}
+  .net-row .ctrl-btn{flex:1; text-align:center;}
+  .net-status{font-size:10px; color:var(--text-muted); letter-spacing:.04em;
+    margin-top:6px; text-align:center;}
+  .net-status.on{color:var(--accent-green);}
+  #p-players{right:18px; top:270px; width:230px; padding:10px 14px; display:none;}
+  #p-players.on{display:block;}
+  .pl-title{font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--text-muted); margin-bottom:6px;}
+  .pl-item{display:flex; align-items:center; gap:7px; font-size:11.5px;
+    color:var(--text-secondary); padding:3px 0;}
+  .pl-dot{width:9px; height:9px; border-radius:50%; flex:none;}
+  .pl-name{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .pl-you{color:var(--accent-cyan); font-weight:600;}
+  #p-quest{left:18px; bottom:18px; width:338px; padding:14px 17px 13px 19px;
+    border-left:3px solid var(--accent-cyan); transition:border-color .35s ease;}
+  #p-quest.deliver{border-left-color:var(--accent-orange)}
+  #p-quest.fragile{border-left-color:#ffd94a}
+  #p-quest.lost{border-left-color:var(--accent-purple)}
+  #p-quest.idle{border-left-color:var(--text-muted)}
+  .q-title{font-size:14.5px; font-weight:700; color:var(--accent-gold);
+    letter-spacing:.02em; margin-bottom:4px;}
+  .q-desc{font-size:12px; line-height:1.55; color:var(--text-secondary);}
+  .q-meta{display:flex; flex-wrap:wrap; gap:5px 13px; margin-top:8px;
+    font-size:11px; letter-spacing:.04em;}
+  .q-meta .dist{color:#7fe8d6}
+  .q-meta .timer{color:#ff9a80; font-weight:600}
+  .q-meta .frag{color:#ffd94a; font-weight:600}
+  #minimap{position:absolute; right:18px; bottom:18px; width:188px; height:188px;
+    border-radius:16px; border:1px solid var(--panel-border);
+    box-shadow:0 10px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    background:#12242c;}
+  #hints{position:absolute; left:50%; bottom:16px; transform:translateX(-50%);
+    font-size:11px; letter-spacing:.07em; color:rgba(230,242,242,.5);
+    background:rgba(12,21,27,.5); padding:6px 18px; border-radius:20px;
+    white-space:nowrap; backdrop-filter:blur(6px);
+    border:1px solid rgba(160,210,220,.08);}
+  #mapOverlay{position:fixed; inset:0; display:none; place-items:center;
+    background:rgba(5,11,15,.86); backdrop-filter:blur(6px); z-index:40;}
+  #mapOverlay.on{display:grid}
+  #bigmap{border-radius:20px; border:1px solid var(--panel-border-strong);
+    box-shadow:0 28px 80px rgba(0,0,0,.7); max-width:88vmin; max-height:88vmin;}
+  #mapLegend{position:absolute; bottom:5.5vmin; left:50%; transform:translateX(-50%);
+    display:flex; gap:20px; flex-wrap:wrap; justify-content:center;
+    font-size:11.5px; color:#bcd2d6; letter-spacing:.04em;
+    background:rgba(12,21,27,.7); padding:9px 20px; border-radius:24px;
+    border:1px solid var(--panel-border);}
+  #mapLegend i{display:inline-block; width:8px; height:8px; border-radius:50%;
+    margin-right:6px; vertical-align:middle;}
+  #toast{position:fixed; left:50%; top:12%; transform:translate(-50%,-14px);
+    background:rgba(16,30,36,.94); border:1px solid rgba(140,230,220,.32);
+    color:#e8f6f4; padding:12px 26px; border-radius:13px; font-size:14px;
+    letter-spacing:.03em; text-align:center; opacity:0; pointer-events:none;
+    z-index:60; transition:all .32s cubic-bezier(.2,.9,.3,1.3);
+    box-shadow:0 12px 38px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    max-width:82vw;}
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  #ctxHint{position:fixed; left:50%; bottom:68px; transform:translateX(-50%);
+    background:rgba(16,30,36,.88); border:1px solid rgba(140,230,220,.42);
+    color:#d8f2ee; padding:8px 20px; border-radius:22px; font-size:12.5px;
+    letter-spacing:.04em; white-space:nowrap; opacity:0; transition:opacity .2s ease;
+    z-index:55; box-shadow:0 6px 22px rgba(0,0,0,.4); backdrop-filter:blur(8px);}
+  #ctxHint.show{opacity:1}
+  @media (max-width:760px){
+    #hints{display:none}
+    #p-left{width:176px; padding:10px 12px}
+    .cash-value{font-size:19px}
+    .speed-val{font-size:16px}
+    .clock-val{font-size:13px}
+    #p-right{width:176px; padding:10px 12px}
+    .radio-line{font-size:11px}
+    .ctrl-btn{padding:3px 6px; font-size:10px}
+    .time-btn{font-size:10px; padding:4px 0}
+    #p-quest{width:auto; max-width:230px; padding:10px 14px 9px 15px}
+    .q-title{font-size:12.5px}
+    .q-desc{font-size:11px}
+    #minimap{width:118px; height:118px}
+    .net-row input{width:48px; font-size:10px}
+    #p-players{width:176px; top:230px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="panel" id="p-left">
+    <div class="cash-block">
+      <span class="cash-label">现金</span>
+      <span class="cash-value" id="cash">$60</span>
+    </div>
+    <div class="bar-row">
+      <span class="bar-label">耐久</span>
+      <div class="bar-track"><div class="bar-fill green" id="durbar"></div></div>
+      <span class="bar-val" id="dur">100%</span>
+    </div>
+    <div class="bar-row">
+      <span class="bar-label">燃油</span>
+      <div class="bar-track"><div class="bar-fill blue" id="fuelbar"></div></div>
+      <span class="bar-val" id="fuel">100%</span>
+    </div>
+    <div class="divider"></div>
+    <div class="clock-row">
+      <span class="clock-label">时间</span>
+      <span class="clock-val" id="clock">18:00</span>
+    </div>
+    <div class="speed-row">
+      <span class="speed-label">时速</span>
+      <span class="speed-val" id="spd">0</span>
+      <span class="speed-unit">km/h</span>
+    </div>
+    <div class="speed-track"><div class="speed-fill" id="spdbar"></div></div>
+  </div>
+
+  <div class="panel" id="p-right">
+    <div class="radio-line">
+      <span class="radio-dot"></span>
+      <span id="radioName">MORROW FM 88.7</span>
+    </div>
+    <div class="radio-sub" id="radioSub">午后慢摇 · 海风特辑 · R 换台</div>
+
+    <div class="ctrl-row">
+      <span class="ctrl-label">画质</span>
+      <button class="ctrl-btn" data-q="low">低</button>
+      <button class="ctrl-btn" data-q="medium">中</button>
+      <button class="ctrl-btn" data-q="high">高</button>
+      <button class="ctrl-btn extreme" data-q="extreme">极高</button>
+    </div>
+
+    <div class="time-row">
+      <button class="time-btn" data-t="morning">早晨</button>
+      <button class="time-btn" data-t="noon">正午</button>
+      <button class="time-btn active" data-t="evening">傍晚</button>
+    </div>
+
+    <div class="net-row">
+      <button class="ctrl-btn" id="btnHost">创建房间</button>
+      <input id="roomCode" placeholder="房间码" maxlength="6">
+      <button class="ctrl-btn" id="btnJoin">加入</button>
+    </div>
+    <div class="net-status" id="netStatus">离线 · 单机游玩</div>
+  </div>
+
+  <div class="panel" id="p-players">
+    <div class="pl-title">房间玩家</div>
+    <div id="playerList"></div>
+  </div>
+
+  <div class="panel" id="p-quest">
+    <div class="q-title" id="questTitle">自由漫游</div>
+    <div class="q-desc" id="questDesc">按 M 打开地图，找一找闪烁的差事标记。</div>
+    <div class="q-meta" id="questMeta"></div>
+  </div>
+
+  <div id="hints">WASD 驾驶 · 空格 手刹 · Shift 加速 · E 交互 · V 换车 · C 镜头 · M 地图 · R 换台 · T 时段</div>
+
+  <canvas id="minimap" width="376" height="376"></canvas>
+</div>
+
+<div id="ctxHint"></div>
+
+<div id="mapOverlay">
+  <canvas id="bigmap" width="820" height="820"></canvas>
+  <div id="mapLegend">
+    <span><i style="background:#5ce1e6"></i>取件 / 下一站</span>
+    <span><i style="background:#ffb347"></i>送达点</span>
+    <span><i style="background:#c792ea"></i>失踪邮包</span>
+    <span><i style="background:#6ba8ff"></i>车库</span>
+    <span><i style="background:#7fd8a0"></i>加油站</span>
+    <span><i style="background:#ffd94a"></i>邮票</span>
+    <span><i style="background:#ffffff"></i>你</span>
+    <span><i style="background:#5fd18b"></i>其他玩家</span>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+/* ============================================================
+   工具
+============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=> v<a?a:(v>b?b:v);
+const dist2 = (ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz;return dx*dx+dz*dz;};
+
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+const rng = mulberry32(20260887);
+
+/* ============================================================
+   世界常量
+============================================================ */
+const VROADS = [-320,-240,-160,-80,0,80,160,240,320];
+const HROADS = [-320,-240,-160,-80,0,80,160,240,320];
+const ROAD_HALF = 8;
+const LAND = { x0:-380, x1:330, z0:-380, z1:380 };
+const PIER = { x0:330, x1:420, z0:-9, z1:9 };
+const GARAGE = { x:150, z:0, r:18 };
+const GAS_STATIONS = [
+  { x:-240, z:0, r:12 },
+  { x:240, z:-160, r:12 },
+  { x:0, z:240, r:12 }
+];
+const MAP_SPAN = 860;
+const MAP_CX = -20;
+const MAP_CZ = 0;
+
+/* ============================================================
+   昼夜循环（原样保留）
+============================================================ */
+const C = (hex) => new THREE.Color(hex);
+
+const NIGHT_FRAME = {
+  sunColor: C(0x8fa8d8), sunInt: 0.55,
+  hemiSky: C(0x2f4462), hemiGround: C(0x1a1e26), hemiInt: 0.55,
+  skyTop: C(0x070d1a), skyMid: C(0x101d32), skyBot: C(0x1e2f46),
+  fog: C(0x121c2a),
+  waterDeep: C(0x050d16), waterShallow: C(0x101f2e),
+  fillColor: C(0x3a4a6a), fillInt: 0.10,
+  night: 1
+};
+const DAWN_FRAME = {
+  sunColor: C(0xff9a5a), sunInt: 1.15,
+  hemiSky: C(0x6a7a9a), hemiGround: C(0x3a3a3c), hemiInt: 0.55,
+  skyTop: C(0x1b3358), skyMid: C(0xb47a86), skyBot: C(0xffb478),
+  fog: C(0xb7a89e),
+  waterDeep: C(0x0a2030), waterShallow: C(0x3a4a5a),
+  fillColor: C(0x8a9ab0), fillInt: 0.18,
+  night: 0.32
+};
+const MORNING_FRAME = {
+  sunColor: C(0xffd2a0), sunInt: 1.85,
+  hemiSky: C(0xbfdcf0), hemiGround: C(0x5a6b48), hemiInt: 0.72,
+  skyTop: C(0x3a6ea8), skyMid: C(0x9fc4d8), skyBot: C(0xffe2c0),
+  fog: C(0xcad9de),
+  waterDeep: C(0x0a2c3a), waterShallow: C(0x2c5a6a),
+  fillColor: C(0xa8c4e0), fillInt: 0.28,
+  night: 0
+};
+const NOON_FRAME = {
+  sunColor: C(0xfff5e0), sunInt: 2.55,
+  hemiSky: C(0xdff2ff), hemiGround: C(0x707a58), hemiInt: 0.95,
+  skyTop: C(0x3a7fc0), skyMid: C(0xa8cce0), skyBot: C(0xe8e0c8),
+  fog: C(0xdce8e4),
+  waterDeep: C(0x0d3446), waterShallow: C(0x2e6f7c),
+  fillColor: C(0xb8d4e8), fillInt: 0.35,
+  night: 0
+};
+const AFTERNOON_FRAME = {
+  sunColor: C(0xffe2b8), sunInt: 2.25,
+  hemiSky: C(0xc8dcf0), hemiGround: C(0x64684c), hemiInt: 0.80,
+  skyTop: C(0x3a6ab0), skyMid: C(0xb8c0cc), skyBot: C(0xf0d8b0),
+  fog: C(0xd8d4c8),
+  waterDeep: C(0x0b2c40), waterShallow: C(0x305f70),
+  fillColor: C(0xa8c0d8), fillInt: 0.30,
+  night: 0
+};
+const EVENING_FRAME = {
+  sunColor: C(0xffb870), sunInt: 2.15,
+  hemiSky: C(0xa8c0d8), hemiGround: C(0x5a5a48), hemiInt: 0.65,
+  skyTop: C(0x2a4a78), skyMid: C(0xd4a880), skyBot: C(0xffcf90),
+  fog: C(0xd8c8b0),
+  waterDeep: C(0x0a2840), waterShallow: C(0x3a5a6a),
+  fillColor: C(0x8aa8c0), fillInt: 0.25,
+  night: 0.12
+};
+const DUSK_FRAME = {
+  sunColor: C(0xff7a4a), sunInt: 0.95,
+  hemiSky: C(0x5a6a90), hemiGround: C(0x33323c), hemiInt: 0.48,
+  skyTop: C(0x121f3c), skyMid: C(0x6a4a6a), skyBot: C(0xd07a58),
+  fog: C(0x6f6570),
+  waterDeep: C(0x081a2c), waterShallow: C(0x27404e),
+  fillColor: C(0x6a7a9a), fillInt: 0.14,
+  night: 0.68
+};
+
+const DAY_FRAMES = [
+  { h: 0,    f: NIGHT_FRAME },
+  { h: 4.4,  f: NIGHT_FRAME },
+  { h: 6.2,  f: DAWN_FRAME },
+  { h: 8.6,  f: MORNING_FRAME },
+  { h: 12,   f: NOON_FRAME },
+  { h: 16.2, f: AFTERNOON_FRAME },
+  { h: 18.6, f: EVENING_FRAME },
+  { h: 20.6, f: DUSK_FRAME },
+  { h: 22.2, f: NIGHT_FRAME },
+  { h: 24,   f: NIGHT_FRAME }
+];
+
+const curTime = {
+  sunColor: new THREE.Color(), sunInt: 0,
+  hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemiInt: 0,
+  skyTop: new THREE.Color(), skyMid: new THREE.Color(), skyBot: new THREE.Color(),
+  fog: new THREE.Color(),
+  waterDeep: new THREE.Color(), waterShallow: new THREE.Color(),
+  fillColor: new THREE.Color(), fillInt: 0,
+  night: 0
+};
+
+let gameHour = 18.0;
+
+function sampleTimeFrames(hour){
+  let i = 0;
+  while (i < DAY_FRAMES.length - 2 && hour >= DAY_FRAMES[i+1].h) i++;
+  const a = DAY_FRAMES[i].f, b = DAY_FRAMES[i+1].f;
+  const h0 = DAY_FRAMES[i].h, h1 = DAY_FRAMES[i+1].h;
+  const t = clamp((hour - h0) / Math.max(1e-6, h1 - h0), 0, 1);
+
+  curTime.sunColor.copy(a.sunColor).lerp(b.sunColor, t);
+  curTime.sunInt    = a.sunInt + (b.sunInt - a.sunInt) * t;
+  curTime.hemiSky.copy(a.hemiSky).lerp(b.hemiSky, t);
+  curTime.hemiGround.copy(a.hemiGround).lerp(b.hemiGround, t);
+  curTime.hemiInt   = a.hemiInt + (b.hemiInt - a.hemiInt) * t;
+  curTime.skyTop.copy(a.skyTop).lerp(b.skyTop, t);
+  curTime.skyMid.copy(a.skyMid).lerp(b.skyMid, t);
+  curTime.skyBot.copy(a.skyBot).lerp(b.skyBot, t);
+  curTime.fog.copy(a.fog).lerp(b.fog, t);
+  curTime.waterDeep.copy(a.waterDeep).lerp(b.waterDeep, t);
+  curTime.waterShallow.copy(a.waterShallow).lerp(b.waterShallow, t);
+  curTime.fillColor.copy(a.fillColor).lerp(b.fillColor, t);
+  curTime.fillInt   = a.fillInt + (b.fillInt - a.fillInt) * t;
+  curTime.night     = a.night + (b.night - a.night) * t;
+}
+
+const _sunDir = new THREE.Vector3();
+function computeSunDir(hour, out){
+  const a = (hour - 6) / 12 * Math.PI;
+  const x = Math.cos(a);
+  const y = Math.sin(a);
+  out.set(x * 0.9, Math.max(y, 0.08) * 0.85, 0.42).normalize();
+  return out;
+}
+
+/* ============================================================
+   画质配置
+============================================================ */
+const QUALITY_PRESETS = {
+  low: {
+    pixelRatio: 1, shadows: false, shadowSize: 512,
+    fogNear: 110, fogFar: 460, cameraFar: 2600,
+    decorVisible: false, maxWalkers: 6, maxTraffic: 10,
+    waterSimple: true, waterHQ: false, anisotropy: 1,
+    targetFps: 30, useEnvMap: false
+  },
+  medium: {
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+    shadows: true, shadowSize: 1024,
+    fogNear: 200, fogFar: 860, cameraFar: 3200,
+    decorVisible: true, maxWalkers: 14, maxTraffic: 22,
+    waterSimple: false, waterHQ: false, anisotropy: 4,
+    targetFps: 60, useEnvMap: false
+  },
+  high: {
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    shadows: true, shadowSize: 2048,
+    fogNear: 300, fogFar: 1300, cameraFar: 4600,
+    decorVisible: true, maxWalkers: 14, maxTraffic: 22,
+    waterSimple: false, waterHQ: false, anisotropy: 8,
+    targetFps: 60, useEnvMap: false
+  },
+  extreme: {
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2.5),
+    shadows: true, shadowSize: 4096,
+    fogNear: 360, fogFar: 1700, cameraFar: 6000,
+    decorVisible: true, maxWalkers: 14, maxTraffic: 22,
+    waterSimple: false, waterHQ: true, anisotropy: 16,
+    targetFps: 60, useEnvMap: true
+  }
+};
+
+let currentQuality = localStorage.getItem('portmorrow_quality') || 'high';
+if (!QUALITY_PRESETS[currentQuality]) currentQuality = 'high';
+
+/* ============================================================
+   渲染器
+============================================================ */
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xd8c8b0, 260, 1150);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.4, 4600);
+camera.position.set(-118, 12, 26);
+
+/* ============================================================
+   天空
+============================================================ */
+const skyUniforms = {
+  cTop:{ value: new THREE.Color(0x2a4a78) },
+  cMid:{ value: new THREE.Color(0xd4a880) },
+  cBot:{ value: new THREE.Color(0xffcf90) },
+  sunDir:{ value: new THREE.Vector3(-0.72, 0.42, 0.55).normalize() },
+  sunColor:{ value: new THREE.Color(0xffb870) }
+};
+{
+  const skyGeo = new THREE.SphereGeometry(1800, 40, 24);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader:`
+      varying vec3 vDir;
+      void main(){
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      uniform vec3 cTop, cMid, cBot;
+      uniform vec3 sunDir, sunColor;
+      varying vec3 vDir;
+      void main(){
+        float h = vDir.y;
+        vec3 c = mix(cBot, cMid, smoothstep(-0.06, 0.28, h));
+        c = mix(c, cTop, smoothstep(0.18, 0.82, h));
+        float s = max(dot(normalize(vDir), sunDir), 0.0);
+        c += sunColor * pow(s, 22.0) * 0.6;
+        c += sunColor * pow(s, 5.0) * 0.14;
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
+
+/* ============================================================
+   光照
+============================================================ */
+const hemi = new THREE.HemisphereLight(0xa8c0d8, 0x5a5a48, 0.65);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffb870, 2.15);
+sun.position.set(-260, 150, 200);
+sun.castShadow = true;
+sun.shadow.camera.left   = -160;
+sun.shadow.camera.right  =  160;
+sun.shadow.camera.top    =  160;
+sun.shadow.camera.bottom = -160;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far  = 900;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.03;
+sun.shadow.autoUpdate = false;
+sun.shadow.needsUpdate = true;
+scene.add(sun);
+scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0x8aa8c0, 0.25);
+fill.position.set(180, 90, -160);
+scene.add(fill);
+
+/* ============================================================
+   水面
+============================================================ */
+let waterMat = null;
+{
+  const g = new THREE.PlaneGeometry(6400, 6400, 1, 1);
+  g.rotateX(-Math.PI/2);
+  const m = new THREE.ShaderMaterial({
+    uniforms:{
+      uTime:{value:0},
+      uSimple:{value:0},
+      uHighQuality:{value:0},
+      uSkyTop:{value: new THREE.Color(0x2a4a78)},
+      uSkyMid:{value: new THREE.Color(0xd4a880)},
+      uSkyBot:{value: new THREE.Color(0xffcf90)},
+      uDeepColor:{value: new THREE.Color(0x0a2840)},
+      uShallowColor:{value: new THREE.Color(0x3a5a6a)}
+    },
+    vertexShader:`
+      varying vec3 vW;
+      void main(){
+        vec4 wp = modelMatrix * vec4(position,1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader:`
+      uniform float uTime;
+      uniform float uSimple;
+      uniform float uHighQuality;
+      uniform vec3 uSkyTop, uSkyMid, uSkyBot;
+      uniform vec3 uDeepColor, uShallowColor;
+      varying vec3 vW;
+      void main(){
+        vec2 p = vW.xz;
+        float w;
+        if (uSimple > 0.5){
+          w = sin(p.x*0.11 + uTime*0.62) * 0.5;
+        } else {
+          w = sin(p.x*0.11 + uTime*0.62)*0.5
+            + sin(p.y*0.17 - uTime*0.83)*0.5
+            + sin((p.x+p.y)*0.061 + uTime*0.41)*0.45;
+        }
+        float t = clamp(w*0.26+0.5, 0.0, 1.0);
+        vec3 c = mix(uDeepColor, uShallowColor, t);
+
+        if (uSimple < 0.5){
+          float glint = pow(max(0.0, sin(p.x*0.33+uTime*1.4)*sin(p.y*0.29-uTime*1.1)), 9.0);
+          c += vec3(1.0,0.96,0.86) * glint * 0.5;
+          c += vec3(0.62,0.74,0.78) * smoothstep(0.78,1.0,t) * 0.22;
+        } else {
+          c += vec3(0.62,0.74,0.78) * smoothstep(0.78,1.0,t) * 0.18;
+        }
+
+        if (uHighQuality > 0.5){
+          vec3 V = normalize(cameraPosition - vW);
+          float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.2);
+          vec3 skyRefl = mix(uSkyBot, mix(uSkyMid, uSkyTop, 0.65), 0.72);
+          c = mix(c, skyRefl, fres * 0.58);
+          float glint2 = pow(max(0.0, sin(p.x*0.51+uTime*2.1)*sin(p.y*0.43-uTime*1.7)), 16.0);
+          c += vec3(1.0,0.97,0.88) * glint2 * 0.45;
+          float rim = smoothstep(0.6, 1.0, t);
+          c += skyRefl * rim * 0.12;
+        }
+
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  });
+  const water = new THREE.Mesh(g, m);
+  water.position.y = -2.2;
+  water.renderOrder = -1;
+  scene.add(water);
+  waterMat = m;
+}
+
+/* ============================================================
+   环境反射
+============================================================ */
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+let envRT = null;
+
+function refreshEnvMap(){
+  if (!QUALITY_PRESETS[state.quality].useEnvMap) return;
+  if (envRT){ envRT.dispose(); envRT = null; }
+  try {
+    envRT = pmrem.fromScene(scene, 0.04);
+    scene.environment = envRT.texture;
+  } catch(e){
+    console.warn('PMREM failed', e);
+  }
+}
+
+function clearEnvMap(){
+  if (envRT){ envRT.dispose(); envRT = null; }
+  scene.environment = null;
+}
+
+/* ============================================================
+   地面 & 道路
+============================================================ */
+const colliders = [];
+
+{
+  const gW = LAND.x1 - LAND.x0, gD = LAND.z1 - LAND.z0;
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(gW, gD),
+    new THREE.MeshStandardMaterial({ color: 0x8ba26a, roughness: 1.0 })
+  );
+  ground.rotation.x = -Math.PI/2;
+  ground.position.set((LAND.x0+LAND.x1)/2, 0, (LAND.z0+LAND.z1)/2);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a8274, roughness: 0.95 });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, gD), wallMat);
+  wall.position.set(LAND.x1+1.5, -1.0, (LAND.z0+LAND.z1)/2);
+  wall.castShadow = true; wall.receiveShadow = true;
+  scene.add(wall);
+}
+
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x4b4d55, roughness: 0.95 });
+const roadY = 0.02;
+
+for (const z of HROADS){
+  const len = (LAND.x1+14) - (LAND.x0-14);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(len, ROAD_HALF*2), roadMat);
+  road.rotation.x = -Math.PI/2;
+  road.position.set((LAND.x0-14 + LAND.x1+14)/2, roadY, z);
+  road.receiveShadow = true;
+  scene.add(road);
+}
+for (const x of VROADS){
+  const len = (LAND.z1+14) - (LAND.z0-14);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF*2, len), roadMat);
+  road.rotation.x = -Math.PI/2;
+  road.position.set(x, roadY+0.005, (LAND.z0-14 + LAND.z1+14)/2);
+  road.receiveShadow = true;
+  scene.add(road);
+}
+
+{
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xd8cf9a });
+  const dashGeo = new THREE.PlaneGeometry(6, 0.5);
+  for (let x = -370; x < 328; x += 14){
+    if (Math.abs(x) < 10) continue;
+    const d = new THREE.Mesh(dashGeo, dashMat);
+    d.rotation.x = -Math.PI/2;
+    d.position.set(x, roadY+0.02, 0);
+    scene.add(d);
+  }
+}
+
+{
+  const prom = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, LAND.z1-LAND.z0),
+    new THREE.MeshStandardMaterial({ color: 0xb9b2a2, roughness: 0.95 })
+  );
+  prom.rotation.x = -Math.PI/2;
+  prom.position.set(322, roadY+0.01, 0);
+  prom.receiveShadow = true;
+  scene.add(prom);
+}
+
+/* ============================================================
+   立面贴图 & 建筑
+============================================================ */
+function makeFacadeTextures(base, rnd){
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0,0,128,128);
+
+  for (let i=0;i<260;i++){
+    g.fillStyle = `rgba(0,0,0,${0.015+rnd()*0.03})`;
+    g.fillRect(rnd()*128, rnd()*128, 2+rnd()*4, 1+rnd()*2);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.07)';
+  for (let y=0;y<128;y+=32) g.fillRect(0, y, 128, 2);
+
+  const cols=4, rows=4, cw=128/cols, ch=128/rows;
+  const litRects = [];
+  for (let r=0;r<rows;r++){
+    for (let col=0;col<cols;col++){
+      const x = col*cw + cw*0.22;
+      const y = r*ch + ch*0.20;
+      const ww = cw*0.56, hh = ch*0.44;
+      const lit = rnd() > 0.78;
+      g.fillStyle = lit ? '#ffd99e' : '#37474f';
+      g.fillRect(x,y,ww,hh);
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(x, y, ww, hh*0.32);
+      g.fillStyle = 'rgba(0,0,0,0.16)';
+      g.fillRect(x, y+hh*0.72, ww, hh*0.28);
+      g.strokeStyle = 'rgba(0,0,0,0.3)';
+      g.lineWidth = 1.2;
+      g.strokeRect(x,y,ww,hh);
+      if (lit) litRects.push([x,y,ww,hh]);
+    }
+  }
+
+  const ec = document.createElement('canvas');
+  ec.width = 128; ec.height = 128;
+  const eg = ec.getContext('2d');
+  eg.fillStyle = '#000';
+  eg.fillRect(0,0,128,128);
+  for (const [x,y,w,h] of litRects){
+    eg.fillStyle = 'rgba(255,200,110,0.35)';
+    eg.fillRect(x-1.5, y-1.5, w+3, h+3);
+    eg.fillStyle = '#ffcf8a';
+    eg.fillRect(x, y, w, h);
+    eg.fillStyle = 'rgba(255,236,180,0.55)';
+    eg.fillRect(x+w*0.15, y+h*0.12, w*0.5, h*0.4);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+
+  const emissive = new THREE.CanvasTexture(ec);
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  emissive.wrapS = emissive.wrapT = THREE.RepeatWrapping;
+  emissive.anisotropy = 8;
+
+  return { map, emissive };
+}
+
+const facadeBases = ['#c9b99b','#b6a58c','#d5c6a7','#9fb0a2','#c8a8a0','#a9b4c1','#c2b0a0','#8fa3a8'];
+const facades = facadeBases.map((c,i)=> makeFacadeTextures(c, mulberry32(700+i)));
+
+const buildingMats = facades.map(t => new THREE.MeshStandardMaterial({
+  map: t.map,
+  emissiveMap: t.emissive,
+  emissive: 0xffffff,
+  emissiveIntensity: 0,
+  roughness: 0.9,
+  metalness: 0.06
+}));
+
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x6d5f52, roughness: 0.9, metalness: 0.08 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x53585e, roughness: 0.85, metalness: 0.2 });
+
+/* ============================================================
+   InstancedMesh 工具
+============================================================ */
+const _dummy = new THREE.Object3D();
+
+function buildInstanced(geo, mat, list, opts = {}){
+  const inst = new THREE.InstancedMesh(geo, mat, list.length);
+  for (let i = 0; i < list.length; i++){
+    const t = list[i];
+    _dummy.position.set(t.x, t.y ?? 0, t.z);
+    _dummy.rotation.set(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0);
+    _dummy.scale.set(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1);
+    _dummy.updateMatrix();
+    inst.setMatrixAt(i, _dummy.matrix);
+    if (t.color) inst.setColorAt(i, t.color);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  inst.castShadow = opts.castShadow ?? true;
+  inst.receiveShadow = opts.receiveShadow ?? true;
+  inst.frustumCulled = false;
+  return inst;
+}
+
+/* ============================================================
+   建筑群
+============================================================ */
+const buildingBuckets = facades.map(() => []);
+const buildingCapList = [];
+const buildingEquipList = [];
+
+function addBuilding(cx, cz, w, d, h, texIdx){
+  buildingBuckets[texIdx % facades.length].push({
+    x: cx, y: h/2, z: cz, sx: w, sy: h, sz: d
+  });
+  buildingCapList.push({
+    x: cx, y: h + 0.2, z: cz,
+    sx: w + 1.1, sy: 0.7, sz: d + 1.1
+  });
+  if (h > 10 && rng() > 0.5){
+    buildingEquipList.push({
+      x: cx + (rng()-0.5)*w*0.4,
+      y: h + 1.2,
+      z: cz + (rng()-0.5)*d*0.4,
+      sx: 2.4, sy: 1.4, sz: 2.0
+    });
+  }
+  colliders.push({ x:cx, z:cz, hx:w/2, hz:d/2 });
+}
+
+{
+  for (let i=0;i<VROADS.length-1;i++){
+    for (let j=0;j<HROADS.length-1;j++){
+      const x0 = VROADS[i] + ROAD_HALF + 2;
+      const x1 = VROADS[i+1] - ROAD_HALF - 2;
+      const z0 = HROADS[j] + ROAD_HALF + 2;
+      const z1 = HROADS[j+1] - ROAD_HALF - 2;
+      const cw = (x1-x0)/2, cd = (z1-z0)/2;
+
+      for (let a=0;a<2;a++){
+        for (let b=0;b<2;b++){
+          if (rng() < 0.24) continue;
+          const cx = x0 + cw*(a+0.5) + (rng()-0.5)*4;
+          const cz = z0 + cd*(b+0.5) + (rng()-0.5)*4;
+          const w  = 14 + rng()*10;
+          const d  = 14 + rng()*10;
+          const h  = 8 + rng()*14;
+          addBuilding(cx, cz, w, d, h, Math.floor(rng()*facades.length));
+        }
+      }
+    }
+  }
+}
+
+{
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  buildingBuckets.forEach((list, i) => {
+    if (!list.length) return;
+    const inst = buildInstanced(unitBox, buildingMats[i], list);
+    scene.add(inst);
+  });
+  if (buildingCapList.length){
+    scene.add(buildInstanced(unitBox, roofMat, buildingCapList));
+  }
+  if (buildingEquipList.length){
+    scene.add(buildInstanced(unitBox, trimMat, buildingEquipList));
+  }
+}
+
+/* ============================================================
+   招牌贴图
+============================================================ */
+function makeTextTexture(text, opt = {}){
+  const w = opt.w || 512, h = opt.h || 128;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = opt.bg || '#1d3a46';
+  g.fillRect(0,0,w,h);
+  if (opt.border){
+    g.strokeStyle = opt.border;
+    g.lineWidth = h*0.055;
+    g.strokeRect(h*0.05, h*0.05, w-h*0.1, h-h*0.1);
+  }
+  g.fillStyle = opt.fg || '#f3e6c4';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `bold ${opt.size || Math.floor(h*0.5)}px Georgia, "Times New Roman", serif`;
+  g.fillText(text, w/2, h/2 + h*0.03);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/* ============================================================
+   码头 & 招牌
+============================================================ */
+function buildHarbor(){
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a6047, roughness: 0.95 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x4e3b2c, roughness: 1.0 });
+
+  const deck = new THREE.Mesh(
+    new THREE.BoxGeometry(PIER.x1-PIER.x0, 0.6, PIER.z1-PIER.z0),
+    woodMat
+  );
+  deck.position.set((PIER.x0+PIER.x1)/2, 0.3, 0);
+  deck.castShadow = true; deck.receiveShadow = true;
+  scene.add(deck);
+
+  const seamList = [];
+  for (let x = PIER.x0+2; x < PIER.x1; x += 4){
+    seamList.push({ x, y: 0.63, z: 0, sx: 0.3, sy: 0.08, sz: PIER.z1-PIER.z0-1 });
+  }
+  if (seamList.length){
+    const unitBox = new THREE.BoxGeometry(1,1,1);
+    scene.add(buildInstanced(unitBox, darkWood, seamList, { castShadow: false }));
+  }
+
+  const postList = [];
+  for (let x = PIER.x0+6; x < PIER.x1; x += 16){
+    for (const z of [PIER.z0+1, PIER.z1-1]){
+      postList.push({ x, y: -0.8, z });
+    }
+  }
+  if (postList.length){
+    const postGeo = new THREE.CylinderGeometry(0.45, 0.55, 4.2, 8);
+    scene.add(buildInstanced(postGeo, darkWood, postList));
+  }
+
+  const g = new THREE.Group();
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x3f3324, roughness: 0.95 });
+
+  for (const z of [-11, 11]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 13, 10), postMat);
+    p.position.set(0, 6.5, z);
+    p.castShadow = true;
+    g.add(p);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 23.5), postMat);
+  beam.position.set(0, 13.1, 0);
+  beam.castShadow = true;
+  g.add(beam);
+
+  const tex = makeTextTexture('PORT MORROW', {
+    w:1024, h:256, bg:'#14313d', fg:'#f4e5bd', size:126, border:'#c9a34e'
+  });
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 5.0),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent:true })
+  );
+  sign.position.set(0, 10.0, 0);
+  sign.rotation.y = -Math.PI/2;
+  g.add(sign);
+
+  for (const z of [-7, 7]){
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 12, 10),
+      new THREE.MeshStandardMaterial({ color:0xffe6ad, emissive:0xffcf7a, emissiveIntensity:1.1 })
+    );
+    lamp.position.set(0, 11.8, z);
+    g.add(lamp);
+  }
+
+  g.position.set(PIER.x0 + 4, 0, 0);
+  scene.add(g);
+
+  const shedMat = new THREE.MeshStandardMaterial({ color: 0x8e8474, roughness: 0.96 });
+  for (const [sx, sz, sw, sd, sh] of [[360, -24, 20, 16, 10], [360, 26, 18, 14, 8]]){
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), shedMat);
+    shed.position.set(sx, sh/2, sz);
+    shed.castShadow = true; shed.receiveShadow = true;
+    scene.add(shed);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(sw+1.4, 0.7, sd+1.4),
+      new THREE.MeshStandardMaterial({ color:0x5b4a3c, roughness:0.95 })
+    );
+    roof.position.set(sx, sh+0.3, sz);
+    roof.castShadow = true;
+    scene.add(roof);
+    colliders.push({ x:sx, z:sz, hx:sw/2, hz:sd/2 });
+  }
+}
+buildHarbor();
+
+/* ============================================================
+   电车线
+============================================================ */
+function buildTramLine(){
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.5, metalness: 0.7 });
+  const x0 = -360, x1 = 328, len = x1 - x0;
+  const cx = (x0+x1)/2;
+
+  for (const z of [-0.95, 0.95]){
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.22), railMat);
+    rail.position.set(cx, 0.11, z);
+    rail.receiveShadow = true;
+    scene.add(rail);
+  }
+
+  const tieList = [];
+  for (let x = x0; x < x1; x += 3.4){
+    tieList.push({ x, y: 0.05, z: 0 });
+  }
+  scene.add(buildInstanced(
+    new THREE.BoxGeometry(0.5, 0.1, 2.6),
+    new THREE.MeshStandardMaterial({ color: 0x4a3f33, roughness: 1.0 }),
+    tieList, { castShadow: false }
+  ));
+
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3c3f45, roughness: 0.85 });
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2c30 });
+  const wirePts = [];
+  const poleList = [];
+  const armList = [];
+
+  for (let x = -340; x <= 320; x += 36){
+    for (const z of [-5.4, 5.4]){
+      poleList.push({ x, y: 4.25, z });
+      armList.push({ x, y: 8.0, z: z>0 ? z-2.6 : z+2.6 });
+    }
+    wirePts.push(new THREE.Vector3(x, 7.6, 0));
+  }
+  scene.add(buildInstanced(new THREE.CylinderGeometry(0.18, 0.24, 8.5, 8), poleMat, poleList));
+  scene.add(buildInstanced(new THREE.BoxGeometry(0.15, 0.15, 5.6), poleMat, armList, { castShadow: false }));
+
+  const wireGeo = new THREE.BufferGeometry().setFromPoints(wirePts);
+  scene.add(new THREE.Line(wireGeo, wireMat));
+
+  const tram = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4d7a63, roughness: 0.75 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc0, roughness: 0.8 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x2b3f47, roughness: 0.2, metalness: 0.5 });
+
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(13, 2.6, 2.7), bodyMat);
+  hull.position.y = 2.2; hull.castShadow = true;
+  tram.add(hull);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(13.1, 0.55, 2.75), creamMat);
+  stripe.position.y = 2.05;
+  tram.add(stripe);
+  for (let i = -2; i <= 2; i++){
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 2.8), glassMat);
+    win.position.set(i*2.3, 2.85, 0);
+    tram.add(win);
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.4, 2.4), creamMat);
+  roof.position.y = 3.65; roof.castShadow = true;
+  tram.add(roof);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,2.0,6), poleMat);
+  pole.position.set(2.5, 4.4, 0); pole.rotation.z = 0.5;
+  tram.add(pole);
+
+  tram.position.set(-330, 0, 0);
+  scene.add(tram);
+  colliders.push({ x:-330, z:0, hx:6.5, hz:1.4 });
+
+  const hut = new THREE.Mesh(
+    new THREE.BoxGeometry(9, 6, 9),
+    new THREE.MeshStandardMaterial({ color: 0x9c8f7c, roughness: 0.95 })
+  );
+  hut.position.set(-350, 3, 0);
+  hut.castShadow = true;
+  scene.add(hut);
+  colliders.push({ x:-350, z:0, hx:4.5, hz:4.5 });
+}
+buildTramLine();
+
+/* ============================================================
+   街景装饰
+============================================================ */
+const decorGroup = new THREE.Group();
+scene.add(decorGroup);
+let streetLampMat = null;
+
+function buildProps(){
+  const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x33383d, roughness: 0.8 });
+  streetLampMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0c8, emissive: 0xffd98a, emissiveIntensity: 0.85
+  });
+
+  const lampPoleList = [];
+  const lampHeadList = [];
+  for (const x of VROADS) for (const z of HROADS){
+    if (x > 320 || x < -370 || z > 370 || z < -370) continue;
+    const lx = x + 9, lz = z + 9;
+    lampPoleList.push({ x: lx, y: 2.6, z: lz });
+    lampHeadList.push({ x: lx, y: 5.2, z: lz });
+  }
+  decorGroup.add(
+    buildInstanced(new THREE.CylinderGeometry(0.11, 0.16, 5.2, 6), lampPoleMat, lampPoleList),
+    buildInstanced(new THREE.SphereGeometry(0.34, 10, 8), streetLampMat, lampHeadList, { castShadow: false })
+  );
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5340, roughness: 1.0 });
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+
+  const trunkList = [];
+  const crownList = [];
+
+  for (let i=0;i<150;i++){
+    const x = LAND.x0 + 14 + rng()*((LAND.x1-LAND.x0)-40);
+    const z = LAND.z0 + 14 + rng()*((LAND.z1-LAND.z0)-28);
+
+    let onRoad = false;
+    for (const vx of VROADS) if (Math.abs(x-vx) < 13) onRoad = true;
+    for (const hz of HROADS) if (Math.abs(z-hz) < 13) onRoad = true;
+    if (onRoad) continue;
+    if (x > 300 && Math.abs(z) < 14) continue;
+
+    const th = 2.6 + rng()*1.8;
+    trunkList.push({ x, y: th/2, z, sy: th });
+
+    const s = 1.5 + rng()*1.1;
+    crownList.push({
+      x, y: th + s*0.55, z,
+      sx: s, sy: s, sz: s,
+      color: new THREE.Color(rng() > 0.5 ? 0x5f8a4a : 0x719c53)
+    });
+  }
+
+  if (trunkList.length) decorGroup.add(buildInstanced(
+    new THREE.CylinderGeometry(0.22, 0.32, 1, 6), trunkMat, trunkList
+  ));
+  if (crownList.length) decorGroup.add(buildInstanced(
+    new THREE.IcosahedronGeometry(1, 0), crownMat, crownList
+  ));
+}
+buildProps();
+
+/* ============================================================
+   车库
+============================================================ */
+function buildGarage(){
+  const g = new THREE.Group();
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(7.0, 0.28, 8, 44),
+    new THREE.MeshBasicMaterial({ color: 0x6ba8ff, transparent:true, opacity: 0.85 })
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.08;
+  g.add(ring);
+
+  const zone = new THREE.Mesh(
+    new THREE.CircleGeometry(6.8, 32),
+    new THREE.MeshBasicMaterial({ color: 0x2f5f9e, transparent:true, opacity: 0.22 })
+  );
+  zone.rotation.x = -Math.PI/2;
+  zone.position.y = 0.06;
+  g.add(zone);
+
+  const bMat = new THREE.MeshStandardMaterial({ color: 0x9a9384, roughness: 0.92, metalness: 0.06 });
+  const shop = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 16), bMat);
+  shop.position.set(-2, 5, -22);
+  shop.castShadow = true; shop.receiveShadow = true;
+  g.add(shop);
+
+  const roll = new THREE.Mesh(
+    new THREE.BoxGeometry(9.5, 7.0, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0x50565c, roughness: 0.7, metalness: 0.35 })
+  );
+  roll.position.set(-2, 3.5, -13.7);
+  g.add(roll);
+
+  const tex = makeTextTexture('MORROW 车库', {
+    w:512, h:128, bg:'#1d3348', fg:'#cfe4ff', size:64, border:'#6ba8ff'
+  });
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 3.0),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+  );
+  sign.position.set(-2, 9.6, -13.8);
+  g.add(sign);
+
+  g.position.set(GARAGE.x, 0, GARAGE.z);
+  scene.add(g);
+
+  colliders.push({ x: GARAGE.x-2, z: GARAGE.z-22, hx: 9, hz: 8 });
+}
+buildGarage();
+
+/* ============================================================
+   加油站
+============================================================ */
+function buildGasStations(){
+  for (const s of GAS_STATIONS){
+    const g = new THREE.Group();
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(5.6, 0.24, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x7fd8a0, transparent:true, opacity: 0.8 })
+    );
+    ring.rotation.x = -Math.PI/2;
+    ring.position.y = 0.08;
+    g.add(ring);
+
+    const zone = new THREE.Mesh(
+      new THREE.CircleGeometry(5.4, 28),
+      new THREE.MeshBasicMaterial({ color: 0x2a6b48, transparent:true, opacity: 0.22 })
+    );
+    zone.rotation.x = -Math.PI/2;
+    zone.position.y = 0.06;
+    g.add(zone);
+
+    const pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 3.6, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0xd9d5c8, roughness: 0.8, metalness: 0.15 })
+    );
+    pillar.position.set(0, 1.8, -5.0);
+    pillar.castShadow = true;
+    g.add(pillar);
+
+    const lamp = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 0.5, 0.9),
+      new THREE.MeshStandardMaterial({ color: 0x4a9c6b, emissive: 0x3a8c5b, emissiveIntensity: 0.7 })
+    );
+    lamp.position.set(0, 3.7, -5.0);
+    g.add(lamp);
+
+    const tex = makeTextTexture('GAS', {
+      w:256, h:96, bg:'#1d4a30', fg:'#bff5d4', size:54, border:'#7fd8a0'
+    });
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 1.2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+    );
+    sign.position.set(0, 2.6, -4.66);
+    g.add(sign);
+
+    g.position.set(s.x, 0, s.z);
+    scene.add(g);
+  }
+}
+buildGasStations();
+
+/* ============================================================
+   邮票（补 id，供联机用）
+============================================================ */
+const collectibles = [];
+{
+  const stampTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffd94a'; g.fillRect(0,0,128,128);
+    g.fillStyle = '#c79a1e';
+    for (let i=0;i<128;i+=16){
+      g.fillRect(i, 0, 8, 8);
+      g.fillRect(i, 120, 8, 8);
+      g.fillRect(0, i, 8, 8);
+      g.fillRect(120, i, 8, 8);
+    }
+    g.fillStyle = '#8a6a10';
+    g.beginPath(); g.arc(64,64,30,0,Math.PI*2); g.fill();
+    g.fillStyle = '#ffd94a';
+    g.beginPath(); g.arc(64,64,20,0,Math.PI*2); g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
+  const stampGeo = new THREE.PlaneGeometry(2.6, 2.6);
+  const stampMat = new THREE.MeshBasicMaterial({ map: stampTex, side: THREE.DoubleSide, transparent:true });
+  const haloGeo = new THREE.RingGeometry(1.8, 2.3, 24);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe47a, transparent:true, opacity:0.4, side:THREE.DoubleSide });
+
+  const positions = [
+    [-300, -300], [-100, -300], [100, -300], [300, -300],
+    [-300, -100], [-100, -100], [100, -100], [300, -100],
+    [-300, 100], [-100, 100], [100, 100], [300, 100],
+    [-300, 300], [-100, 300], [100, 300], [300, 300],
+    [-200, 0], [0, 200], [200, -200], [0, -200]
+  ];
+
+  let stampId = 0;
+  for (const [x, z] of positions){
+    const g = new THREE.Group();
+    const plane = new THREE.Mesh(stampGeo, stampMat);
+    plane.position.y = 2.2;
+    g.add(plane);
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.rotation.x = -Math.PI/2;
+    halo.position.y = 0.15;
+    g.add(halo);
+    g.position.set(x, 0, z);
+    scene.add(g);
+    collectibles.push({
+      id: stampId++,
+      mesh: g,
+      pos: new THREE.Vector3(x, 0, z),
+      collected: false
+    });
+  }
+}
+
+/* ============================================================
+   车辆共享材质
+============================================================ */
+const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.95 });
+const hubMat  = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.3, metalness: 0.85 });
+const glassMatBase = new THREE.MeshStandardMaterial({ color: 0x2c3f49, roughness: 0.1, metalness: 0.75 });
+const darkPartMat  = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.85 });
+
+function makeWheel(radius, width){
+  const g = new THREE.Group();
+  const tyreGeo = new THREE.CylinderGeometry(radius, radius, width, 16);
+  tyreGeo.rotateZ(Math.PI/2);
+  const tyre = new THREE.Mesh(tyreGeo, tyreMat);
+  tyre.castShadow = true;
+  g.add(tyre);
+  const hubGeo = new THREE.CylinderGeometry(radius*0.42, radius*0.42, width*1.06, 10);
+  hubGeo.rotateZ(Math.PI/2);
+  g.add(new THREE.Mesh(hubGeo, hubMat));
+  return g;
+}
+
+function makeLampPair(group, headMat, tailMat, positions, sizes, zFront, zBack){
+  for (const sx of positions){
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(sizes[0], sizes[1], 0.12), headMat);
+    hl.position.set(sx, sizes[2], zFront);
+    group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(sizes[0]*0.7, sizes[1]*1.3, 0.1), tailMat);
+    tl.position.set(sx, sizes[2] + 0.15, zBack);
+    group.add(tl);
+  }
+}
+
+/* ============================================================
+   车辆模型构建（原样）
+============================================================ */
+function buildVanMesh(){
+  const group = new THREE.Group();
+  const wheels = [];
+  const headlights = [];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe9e3d5, roughness: 0.42, metalness: 0.35 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x2f7d7a, roughness: 0.42, metalness: 0.15 });
+  const glassMat = glassMatBase;
+  const darkMat  = darkPartMat;
+  const lampMat  = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  const tailMat  = new THREE.MeshStandardMaterial({ color: 0xff4136, emissive: 0xff2a1c, emissiveIntensity: 0.8 });
+  headlights.push(lampMat);
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.0, 4.7), bodyMat);
+  chassis.position.y = 0.95;
+  chassis.castShadow = true; chassis.receiveShadow = true;
+  group.add(chassis);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.42, 3.05), bodyMat);
+  cabin.position.set(0, 2.06, 0.6);
+  cabin.castShadow = true; cabin.receiveShadow = true;
+  group.add(cabin);
+
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.82, 1.55), bodyMat);
+  nose.position.set(0, 1.78, -1.72);
+  nose.castShadow = true;
+  group.add(nose);
+
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.95, 0.14), glassMat);
+  ws.position.set(0, 2.05, -0.98);
+  group.add(ws);
+
+  for (const sx of [-1.09, 1.09]){
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 1.5), glassMat);
+    sw.position.set(sx, 2.2, -0.45);
+    group.add(sw);
+  }
+  for (const sx of [-1.14, 1.14]){
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 4.5), stripeMat);
+    st.position.set(sx, 1.32, 0.1);
+    group.add(st);
+  }
+  makeLampPair(group, lampMat, tailMat, [-0.72, 0.72], [0.5, 0.28, 1.55], -2.49, 2.38);
+
+  const bumpF = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 0.28), darkMat);
+  bumpF.position.set(0, 0.72, -2.5);
+  group.add(bumpF);
+  const bumpR = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 0.28), darkMat);
+  bumpR.position.set(0, 0.72, 2.48);
+  group.add(bumpR);
+
+  for (const wx of [-1.06, 1.06]){
+    for (const wz of [-1.55, 1.6]){
+      const w = makeWheel(0.52, 0.36);
+      w.position.set(wx, 0.52, wz);
+      group.add(w);
+      wheels.push(w);
+    }
+  }
+
+  return { group, wheels, headlights, wheelRadius: 0.52 };
+}
+
+function buildScooterMesh(){
+  const group = new THREE.Group();
+  const wheels = [];
+  const headlights = [];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.45, metalness: 0.2 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.9 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff4136, emissive: 0xff2a1c, emissiveIntensity: 0.8 });
+  headlights.push(lampMat);
+
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 1.5), bodyMat);
+  floor.position.set(0, 0.55, 0.05);
+  group.add(floor);
+
+  const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.0, 0.26), bodyMat);
+  frontPost.position.set(0, 1.0, -0.72);
+  frontPost.rotation.x = -0.22;
+  frontPost.castShadow = true;
+  group.add(frontPost);
+
+  const handleBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.14), darkPartMat);
+  handleBar.position.set(0, 1.44, -0.86);
+  group.add(handleBar);
+
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.9), seatMat);
+  seat.position.set(0, 0.86, 0.35);
+  seat.castShadow = true;
+  group.add(seat);
+
+  const rearBox = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.42, 0.5), bodyMat);
+  rearBox.position.set(0, 1.08, 0.8);
+  rearBox.castShadow = true;
+  group.add(rearBox);
+
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), lampMat);
+  lamp.position.set(0, 1.2, -0.96);
+  group.add(lamp);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.1), tailMat);
+  tail.position.set(0, 1.02, 1.08);
+  group.add(tail);
+
+  for (const wz of [-0.72, 0.85]){
+    const w = makeWheel(0.4, 0.2);
+    w.position.set(0, 0.4, wz);
+    group.add(w);
+    wheels.push(w);
+  }
+  const fenderF = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.6), bodyMat);
+  fenderF.position.set(0, 0.78, -0.72);
+  group.add(fenderF);
+
+  return { group, wheels, headlights, wheelRadius: 0.4 };
+}
+
+function buildPickupMesh(){
+  const group = new THREE.Group();
+  const wheels = [];
+  const headlights = [];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4c7a5a, roughness: 0.5, metalness: 0.3 });
+  const bedMat  = new THREE.MeshStandardMaterial({ color: 0x3c4a40, roughness: 0.9, metalness: 0.1 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff4136, emissive: 0xff2a1c, emissiveIntensity: 0.8 });
+  headlights.push(lampMat);
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.85, 4.9), bodyMat);
+  chassis.position.y = 0.95;
+  chassis.castShadow = true; chassis.receiveShadow = true;
+  group.add(chassis);
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.02, 1.25, 1.9), bodyMat);
+  cab.position.set(0, 1.95, -0.65);
+  cab.castShadow = true;
+  group.add(cab);
+
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.85, 0.12), glassMatBase);
+  ws.position.set(0, 2.0, -1.58);
+  group.add(ws);
+  for (const sx of [-1.0, 1.0]){
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 1.1), glassMatBase);
+    sw.position.set(sx, 2.1, -0.7);
+    group.add(sw);
+  }
+
+  const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.14, 2.1), bedMat);
+  bedFloor.position.set(0, 1.42, 1.35);
+  group.add(bedFloor);
+  for (const sx of [-0.98, 0.98]){
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 2.1), bodyMat);
+    side.position.set(sx, 1.66, 1.35);
+    group.add(side);
+  }
+  const tailgate = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 0.12), bodyMat);
+  tailgate.position.set(0, 1.66, 2.4);
+  group.add(tailgate);
+
+  makeLampPair(group, lampMat, tailMat, [-0.7, 0.7], [0.46, 0.26, 1.55], -2.52, 2.46);
+
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 0.26), darkPartMat);
+  bumperF.position.set(0, 0.72, -2.52);
+  group.add(bumperF);
+
+  for (const wx of [-1.0, 1.0]){
+    for (const wz of [-1.55, 1.55]){
+      const w = makeWheel(0.5, 0.34);
+      w.position.set(wx, 0.5, wz);
+      group.add(w);
+      wheels.push(w);
+    }
+  }
+
+  return { group, wheels, headlights, wheelRadius: 0.5 };
+}
+
+function buildCoupeMesh(){
+  const group = new THREE.Group();
+  const wheels = [];
+  const headlights = [];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9a2f3a, roughness: 0.28, metalness: 0.55 });
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0x1c1c20, roughness: 0.5, metalness: 0.4 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff4136, emissive: 0xff2a1c, emissiveIntensity: 0.8 });
+  headlights.push(lampMat);
+
+  const lowBody = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 4.55), bodyMat);
+  lowBody.position.y = 0.78;
+  lowBody.castShadow = true; lowBody.receiveShadow = true;
+  group.add(lowBody);
+
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.42, 1.35), bodyMat);
+  nose.position.set(0, 1.05, -1.62);
+  nose.rotation.x = 0.13;
+  nose.castShadow = true;
+  group.add(nose);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.72, 1.95), bodyMat);
+  cabin.position.set(0, 1.38, 0.28);
+  cabin.castShadow = true;
+  group.add(cabin);
+
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.62, 0.1), glassMatBase);
+  ws.position.set(0, 1.42, -0.66);
+  ws.rotation.x = -0.4;
+  group.add(ws);
+  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.1), glassMatBase);
+  rearGlass.position.set(0, 1.4, 1.22);
+  rearGlass.rotation.x = 0.45;
+  group.add(rearGlass);
+
+  const sideSkirtL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 4.2), stripMat);
+  sideSkirtL.position.set(-1.06, 0.62, 0);
+  group.add(sideSkirtL);
+  const sideSkirtR = sideSkirtL.clone();
+  sideSkirtR.position.x = 1.06;
+  group.add(sideSkirtR);
+
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.42), stripMat);
+  wing.position.set(0, 1.46, 2.02);
+  group.add(wing);
+  for (const sx of [-0.78, 0.78]){
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), stripMat);
+    strut.position.set(sx, 1.28, 2.02);
+    group.add(strut);
+  }
+
+  makeLampPair(group, lampMat, tailMat, [-0.66, 0.66], [0.5, 0.16, 0.98], -2.26, 2.32);
+
+  for (const wx of [-0.98, 0.98]){
+    for (const wz of [-1.45, 1.48]){
+      const w = makeWheel(0.48, 0.38);
+      w.position.set(wx, 0.48, wz);
+      group.add(w);
+      wheels.push(w);
+    }
+  }
+
+  return { group, wheels, headlights, wheelRadius: 0.48 };
+}
+
+function buildTruckMesh(){
+  const group = new THREE.Group();
+  const wheels = [];
+  const headlights = [];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a5f8a, roughness: 0.55, metalness: 0.35 });
+  const cargoMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.8, metalness: 0.1 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff4136, emissive: 0xff2a1c, emissiveIntensity: 0.8 });
+  headlights.push(lampMat);
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, 6.4), darkPartMat);
+  frame.position.set(0, 0.82, 0);
+  frame.castShadow = true;
+  group.add(frame);
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.32, 1.55, 2.05), bodyMat);
+  cab.position.set(0, 1.88, -2.1);
+  cab.castShadow = true;
+  group.add(cab);
+
+  const cabTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 1.4), bodyMat);
+  cabTop.position.set(0, 2.8, -2.15);
+  group.add(cabTop);
+
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 0.12), glassMatBase);
+  ws.position.set(0, 2.1, -3.1);
+  group.add(ws);
+  for (const sx of [-1.18, 1.18]){
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 1.0), glassMatBase);
+    sw.position.set(sx, 2.15, -2.35);
+    group.add(sw);
+  }
+
+  const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.42, 2.3, 4.35), cargoMat);
+  cargo.position.set(0, 2.2, 1.0);
+  cargo.castShadow = true; cargo.receiveShadow = true;
+  group.add(cargo);
+
+  const cargoTrim = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 4.4), bodyMat);
+  cargoTrim.position.set(0, 3.42, 1.0);
+  group.add(cargoTrim);
+
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.42, 0.36), darkPartMat);
+  bumperF.position.set(0, 0.95, -3.16);
+  group.add(bumperF);
+
+  const lampL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.12), lampMat);
+  lampL.position.set(-0.82, 1.42, -3.14);
+  group.add(lampL);
+  const lampR = lampL.clone();
+  lampR.position.x = 0.82;
+  group.add(lampR);
+
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.1), tailMat);
+  tailL.position.set(-0.85, 1.9, 3.2);
+  group.add(tailL);
+  const tailR = tailL.clone();
+  tailR.position.x = 0.85;
+  group.add(tailR);
+
+  for (const wx of [-1.12, 1.12]){
+    for (const wz of [-2.35, 0.4, 2.0]){
+      const w = makeWheel(0.6, 0.42);
+      w.position.set(wx, 0.6, wz);
+      group.add(w);
+      wheels.push(w);
+    }
+  }
+
+  return { group, wheels, headlights, wheelRadius: 0.6 };
+}
+
+/* ============================================================
+   车辆规格
+============================================================ */
+const VEHICLES = {
+  van: {
+    name: 'Morrow 厢式车',
+    price: 0,
+    maxSpeed: 38, boost: 55, acc: 22,
+    steer: 0.78, turn: 1.9,
+    radius: 1.95,
+    fuelUse: 0.021,
+    build: buildVanMesh
+  },
+  scooter: {
+    name: '海风小踏板',
+    price: 120,
+    maxSpeed: 29, boost: 40, acc: 36,
+    steer: 1.08, turn: 2.6,
+    radius: 1.15,
+    fuelUse: 0.010,
+    build: buildScooterMesh
+  },
+  pickup: {
+    name: '沙丘皮卡',
+    price: 260,
+    maxSpeed: 43, boost: 60, acc: 25,
+    steer: 0.72, turn: 1.7,
+    radius: 2.25,
+    fuelUse: 0.025,
+    build: buildPickupMesh
+  },
+  coupe: {
+    name: '暗潮跑车',
+    price: 480,
+    maxSpeed: 54, boost: 77, acc: 32,
+    steer: 0.60, turn: 1.55,
+    radius: 2.05,
+    fuelUse: 0.030,
+    build: buildCoupeMesh
+  },
+  truck: {
+    name: '码头重卡',
+    price: 380,
+    maxSpeed: 28, boost: 38, acc: 14,
+    steer: 0.48, turn: 1.22,
+    radius: 2.75,
+    fuelUse: 0.035,
+    build: buildTruckMesh
+  }
+};
+
+/* ============================================================
+   玩家车辆对象
+============================================================ */
+const carObj = {
+  pos: new THREE.Vector3(-100, 0, 0),
+  heading: -Math.PI / 2,
+  speed: 0,
+  steer: 0,
+  mesh: null,
+  wheels: [],
+  headlightMats: [],
+  type: 'van',
+  radius: 1.95,
+  wheelRadius: 0.52,
+  spot: null,
+  t: 0
+};
+
+function attachHeadlight(group){
+  const spot = new THREE.SpotLight(0xfff0c8, 0, 85, 0.62, 0.55, 0);
+  spot.position.set(0, 1.8, -1.8);
+  const target = new THREE.Object3D();
+  target.position.set(0, 0.3, -30);
+  group.add(spot);
+  group.add(target);
+  spot.target = target;
+  return spot;
+}
+
+function switchVehicle(type){
+  if (!VEHICLES[type]) return;
+  if (carObj.mesh) scene.remove(carObj.mesh);
+  const spec = VEHICLES[type];
+  const built = spec.build();
+
+  carObj.mesh = built.group;
+  carObj.wheels = built.wheels;
+  carObj.headlightMats = built.headlights || [];
+  carObj.radius = spec.radius;
+  carObj.wheelRadius = built.wheelRadius || 0.52;
+  carObj.type = type;
+  carObj.speed = 0;
+  carObj.steer = 0;
+
+  carObj.mesh.position.copy(carObj.pos);
+  carObj.mesh.rotation.y = carObj.heading;
+  carObj.spot = attachHeadlight(carObj.mesh);
+  scene.add(carObj.mesh);
+
+  try { localStorage.setItem('portmorrow_vehicle', type); } catch(e){}
+}
+
+/* ============================================================
+   步行角色（玩家自己）
+============================================================ */
+const player = {
+  pos: new THREE.Vector3(),
+  heading: 0,
+  mesh: null
+};
+
+function buildWalker(){
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48c, roughness: 0.9 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x3d7d8a, roughness: 0.9 });
+  const pants = new THREE.MeshStandardMaterial({ color: 0x39424d, roughness: 0.95 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.72, 4, 10), shirt);
+  torso.position.y = 1.15; torso.castShadow = true;
+  g.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), skin);
+  head.position.y = 1.82; head.castShadow = true;
+  g.add(head);
+
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 12), shirt);
+  cap.position.y = 1.98;
+  g.add(cap);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.28), shirt);
+  brim.position.set(0, 1.94, -0.3);
+  g.add(brim);
+
+  for (const sx of [-0.19, 0.19]){
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.62, 4, 8), pants);
+    leg.position.set(sx, 0.5, 0);
+    leg.castShadow = true;
+    g.add(leg);
+  }
+  for (const sx of [-0.42, 0.42]){
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.52, 4, 8), shirt);
+    arm.position.set(sx, 1.2, 0);
+    arm.rotation.z = sx > 0 ? 0.18 : -0.18;
+    g.add(arm);
+  }
+
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+player.mesh = buildWalker();
+
+/* ============================================================
+   ★ 联机模块（方案 1-10 全部实现）
+============================================================ */
+const REMOTE_COLORS = [0xd94f4f, 0x4f7dd9, 0xd9c94f, 0x4fd98a, 0x8a4fd9, 0xd9904f, 0xe0e0e0, 0x6d7a8c];
+
+const NET = {
+  peer: null,
+  isHost: false,
+  selfId: null,
+  hostId: null,
+  roomCode: '',
+  hostConn: null,
+  conns: new Map(),
+  remotes: new Map(),
+  sendAcc: 0,
+  SEND_HZ: 20,
+  connected: false,
+  name: 'Player' + Math.floor(Math.random() * 9000 + 1000),
+};
+
+// ★ 确定性颜色（主机/客户端用相同哈希，避免颜色不一致）
+function colorForId(id){
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return REMOTE_COLORS[Math.abs(h) % REMOTE_COLORS.length];
+}
+
+// ★ 名字标签
+function makeNameTag(name, color){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,0.55)';
+  g.fillRect(0, 0, 256, 64);
+  g.font = 'bold 32px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  g.fillText(name, 128, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, depthTest: false, transparent: true
+  }));
+  spr.scale.set(4.5, 1.1, 1);
+  spr.position.y = 3.8;
+  return spr;
+}
+
+// ★ 远程玩家车辆模型
+function createRemoteCar(color){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.4 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x2a3b45, roughness: 0.1, metalness: 0.7 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.0, 4.4), mat);
+  body.position.y = 1.0; body.castShadow = true;
+  g.add(body);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 2.2), mat);
+  cabin.position.set(0, 1.8, 0.2); cabin.castShadow = true;
+  g.add(cabin);
+
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 0.1), glass);
+  ws.position.set(0, 1.8, -0.95);
+  g.add(ws);
+
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4cc, emissive: 0xffdf8a, emissiveIntensity: 0.9 });
+  for (const sx of [-0.7, 0.7]){
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), headMat);
+    hl.position.set(sx, 1.2, -2.25);
+    g.add(hl);
+  }
+
+  const tMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.95 });
+  for (const wx of [-0.95, 0.95]){
+    for (const wz of [-1.4, 1.4]){
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.32, 12), tMat);
+      w.geometry.rotateZ(Math.PI / 2);
+      w.position.set(wx, 0.45, wz);
+      g.add(w);
+    }
+  }
+
+  return g;
+}
+
+// ★ 远程玩家步行者
+function buildRemoteWalker(color){
+  const g = new THREE.Group();
+  const shirt = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+  const pants = new THREE.MeshStandardMaterial({ color: 0x38424d, roughness: 0.95 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48c, roughness: 0.9 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.7, 4, 8), shirt);
+  torso.position.y = 1.1; torso.castShadow = true;
+  g.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), skin);
+  head.position.y = 1.75; head.castShadow = true;
+  g.add(head);
+
+  for (const sx of [-0.18, 0.18]){
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.55, 4, 6), pants);
+    leg.position.set(sx, 0.45, 0);
+    g.add(leg);
+  }
+
+  return g;
+}
+
+// ★ 创建远程对象
+function createRemote(id, data){
+  const color = colorForId(id);
+  const group = createRemoteCar(color);
+  group.position.set(data.x || 0, 0, data.z || 0);
+  group.rotation.y = data.h || 0;
+  const tag = makeNameTag(data.n || 'Player', color);
+  group.add(tag);
+  scene.add(group);
+
+  const rp = {
+    id, group, color,
+    targetPos: new THREE.Vector3(data.x || 0, 0, data.z || 0),
+    targetHeading: data.h || 0,
+    targetPx: data.x || 0,
+    targetPz: data.z || 0,
+    targetPh: data.h || 0,
+    inCar: true,
+    walkerMesh: null,
+    name: data.n || 'Player',
+  };
+  NET.remotes.set(id, rp);
+  return rp;
+}
+
+// ★ 更新远程状态
+function updateRemoteState(msg){
+  if (msg.id === NET.selfId) return;
+  let rp = NET.remotes.get(msg.id);
+  if (!rp) rp = createRemote(msg.id, msg);
+
+  rp.targetPos.set(msg.x, 0, msg.z);
+  rp.targetHeading = msg.h;
+  rp.inCar = msg.in === 1;
+  rp.targetPx = msg.px ?? msg.x;
+  rp.targetPz = msg.pz ?? msg.z;
+  rp.targetPh = msg.ph ?? msg.h;
+
+  if (msg.in === 0){
+    // 步行状态
+    if (!rp.walkerMesh){
+      rp.walkerMesh = buildRemoteWalker(rp.color);
+      scene.add(rp.walkerMesh);
+    }
+    rp.group.visible = false;
+  } else {
+    if (rp.walkerMesh){
+      scene.remove(rp.walkerMesh);
+      rp.walkerMesh = null;
+    }
+    rp.group.visible = true;
+  }
+}
+
+// ★ 删除远程对象
+function removeRemote(id){
+  const rp = NET.remotes.get(id);
+  if (!rp) return;
+  scene.remove(rp.group);
+  if (rp.walkerMesh) scene.remove(rp.walkerMesh);
+  NET.remotes.delete(id);
+}
+
+// ★ 远程平滑
+function updateRemotes(dt){
+  const k = 1 - Math.exp(-10 * dt);
+  for (const rp of NET.remotes.values()){
+    if (rp.group.visible){
+      rp.group.position.x += (rp.targetPos.x - rp.group.position.x) * k;
+      rp.group.position.z += (rp.targetPos.z - rp.group.position.z) * k;
+      const dh = rp.targetHeading - rp.group.rotation.y;
+      const wrapped = Math.atan2(Math.sin(dh), Math.cos(dh));
+      rp.group.rotation.y += wrapped * k;
+    }
+    if (rp.walkerMesh){
+      rp.walkerMesh.position.x += (rp.targetPx - rp.walkerMesh.position.x) * k;
+      rp.walkerMesh.position.z += (rp.targetPz - rp.walkerMesh.position.z) * k;
+      const dh = rp.targetPh - rp.walkerMesh.rotation.y;
+      const wrapped = Math.atan2(Math.sin(dh), Math.cos(dh));
+      rp.walkerMesh.rotation.y += wrapped * k;
+    }
+  }
+}
+
+// ★ 打包自己状态
+function packSelfState(){
+  return {
+    t: 's',
+    id: NET.selfId,
+    n: NET.name,
+    v: carObj.type,
+    x: +carObj.pos.x.toFixed(2),
+    z: +carObj.pos.z.toFixed(2),
+    h: +carObj.heading.toFixed(3),
+    s: +carObj.speed.toFixed(2),
+    in: state.inCar ? 1 : 0,
+    px: +player.pos.x.toFixed(2),
+    pz: +player.pos.z.toFixed(2),
+    ph: +player.heading.toFixed(3),
+  };
+}
+
+// ★ 主机广播
+function broadcast(msg, except){
+  for (const [id, conn] of NET.conns){
+    if (except && id === except.peer) continue;
+    if (conn.open) conn.send(msg);
+  }
+}
+
+// ★ 每帧发送
+function netTick(dt){
+  if (!NET.isHost && !NET.connected) return;
+  NET.sendAcc += dt;
+  if (NET.sendAcc < 1 / NET.SEND_HZ) return;
+  NET.sendAcc = 0;
+
+  const msg = packSelfState();
+  if (NET.isHost){
+    broadcast(msg, null);
+  } else if (NET.hostConn && NET.hostConn.open){
+    NET.hostConn.send(msg);
+  }
+}
+
+// ★ 消息处理（主机/客户端统一入口）
+function onNetMessage(msg, conn){
+  switch (msg.t){
+    case 'hello':
+      if (NET.isHost){
+        createRemote(conn.peer, msg);
+        broadcast({
+          t: 'join', id: conn.peer, n: msg.name,
+          x: msg.x, z: msg.z, h: msg.h, in: msg.in
+        }, conn);
+        conn.send({ t: 'welcome', hostId: NET.selfId });
+        updatePlayerListUI();
+      }
+      break;
+
+    case 'welcome':
+      NET.hostId = msg.hostId;
+      break;
+
+    case 'join':
+      createRemote(msg.id, msg);
+      updatePlayerListUI();
+      break;
+
+    case 'leave':
+      removeRemote(msg.id);
+      updatePlayerListUI();
+      break;
+
+    case 's':
+      updateRemoteState(msg);
+      if (NET.isHost) broadcast(msg, conn);
+      break;
+
+    case 'world':
+      // 客户端首次连接时同步世界
+      setGameHour(msg.time, true);
+      for (const j of msg.jobs){
+        const job = allJobs.find(x => x.id === j.id);
+        if (job){
+          job.state = j.state;
+          job.stepIndex = j.stepIndex;
+          if (job.state !== 'active') job.marker.visible = false;
+        }
+      }
+      for (const c of collectibles){
+        c.collected = msg.stamps.includes(c.id);
+        if (c.collected) c.mesh.visible = false;
+      }
+      break;
+
+    case 'time':
+      if (!NET.isHost) setGameHour(msg.h, true);
+      break;
+
+    case 'jobs':
+      if (!NET.isHost){
+        for (const j of msg.jobs){
+          const job = allJobs.find(x => x.id === j.id);
+          if (!job) continue;
+          // 任务刚完成 → 客户端也拿奖励
+          if (job.state === 'active' && j.state === 'done'){
+            state.cash += job.reward;
+            state.jobsDone++;
+            toast(`✅ ${job.title} 完成！+$${job.reward}`);
+          }
+          job.state = j.state;
+          job.stepIndex = j.stepIndex;
+          job._reported = false;   // 收到主机确认后重置上报标记
+          if (job.state !== 'active') job.marker.visible = false;
+        }
+      }
+      break;
+
+    case 'pickup':
+      if (NET.isHost){
+        const c = collectibles.find(x => x.id === msg.id);
+        if (c && !c.collected){
+          c.collected = true;
+          c.mesh.visible = false;
+          broadcast({ t: 'pickup', id: msg.id, by: msg.by }, null);
+        }
+      } else {
+        const c = collectibles.find(x => x.id === msg.id);
+        if (c && !c.collected){
+          c.collected = true;
+          c.mesh.visible = false;
+          state.stampsCollected++;
+          if (msg.by !== NET.selfId) toast('⭐ 其他玩家拾取了邮票');
+        }
+      }
+      break;
+
+    case 'jobStep':
+      if (NET.isHost){
+        const job = allJobs.find(j => j.id === msg.jobId);
+        if (job && job.state === 'active' && job.stepIndex === msg.step){
+          advanceJob(job);
+          broadcast({
+            t: 'jobs',
+            jobs: [{ id: job.id, state: job.state, stepIndex: job.stepIndex }]
+          }, null);
+        }
+      }
+      break;
+  }
+}
+
+// ★ 创建房间（主机）
+function hostRoom(){
+  const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+  if (NET.peer) NET.peer.destroy();
+
+  NET.peer = new Peer('pm-' + code);
+  NET.isHost = true;
+  NET.selfId = 'pm-' + code;
+  NET.roomCode = code;
+  NET.connected = true;
+
+  NET.peer.on('open', () => {
+    $('netStatus').textContent = `主机 · 房间 ${code}`;
+    $('netStatus').classList.add('on');
+    $('roomCode').value = code;
+    $('roomCode').disabled = true;
+    $('btnHost').disabled = true;
+    $('p-players').classList.add('on');
+    updatePlayerListUI();
+    toast(`🏠 房间已创建：${code}，把房间码告诉朋友`);
+  });
+
+  NET.peer.on('connection', (conn) => {
+    conn.on('open', () => {
+      NET.conns.set(conn.peer, conn);
+    });
+    conn.on('data', (msg) => onNetMessage(msg, conn));
+    conn.on('close', () => {
+      NET.conns.delete(conn.peer);
+      removeRemote(conn.peer);
+      broadcast({ t: 'leave', id: conn.peer }, null);
+      updatePlayerListUI();
+      toast('👋 玩家离开');
+    });
+    conn.on('error', (err) => console.error('conn error', err));
+  });
+
+  NET.peer.on('error', (err) => {
+    console.error('peer error', err);
+    if (err.type === 'unavailable-id'){
+      toast('房间码冲突，重新创建...');
+      setTimeout(hostRoom, 120);
+    } else {
+      toast('连接错误：' + err.type);
+    }
+  });
+}
+
+// ★ 加入房间（客户端）
+function joinRoom(code){
+  code = (code || '').trim().toUpperCase();
+  if (!code || code.length !== 6){
+    toast('请输入 6 位房间码');
+    return;
+  }
+
+  if (NET.peer) NET.peer.destroy();
+  NET.peer = new Peer();
+  NET.isHost = false;
+  NET.roomCode = code;
+
+  NET.peer.on('open', (id) => {
+    NET.selfId = id;
+    const conn = NET.peer.connect('pm-' + code, { reliable: true });
+    NET.hostConn = conn;
+
+    const timer = setTimeout(() => {
+      if (!conn.open){
+        toast('连接超时：房间可能不存在');
+        try { NET.peer.destroy(); } catch(e){}
+        NET.peer = null;
+      }
+    }, 8000);
+
+    conn.on('open', () => {
+      clearTimeout(timer);
+      NET.connected = true;
+      $('netStatus').textContent = `已连接 · 房间 ${code}`;
+      $('netStatus').classList.add('on');
+      $('roomCode').disabled = true;
+      $('btnJoin').disabled = true;
+      $('btnHost').disabled = true;
+      $('p-players').classList.add('on');
+
+      conn.send({
+        t: 'hello',
+        name: NET.name,
+        v: carObj.type,
+        x: carObj.pos.x, z: carObj.pos.z, h: carObj.heading,
+        in: state.inCar ? 1 : 0,
+      });
+      toast(`🔗 已连接到房间 ${code}`);
+      updatePlayerListUI();
+    });
+
+    conn.on('data', (msg) => onNetMessage(msg, conn));
+
+    conn.on('close', () => {
+      NET.connected = false;
+      NET.hostConn = null;
+      $('netStatus').textContent = '主机已断开';
+      $('netStatus').classList.remove('on');
+      $('roomCode').disabled = false;
+      $('btnHost').disabled = false;
+      $('btnJoin').disabled = false;
+      toast('主机已断开连接');
+    });
+
+    conn.on('error', (err) => console.error('conn error', err));
+  });
+
+  NET.peer.on('error', (err) => {
+    console.error('peer error', err);
+    if (err.type === 'peer-unavailable'){
+      toast('找不到房间，检查房间码');
+      try { NET.peer.destroy(); } catch(e){}
+      NET.peer = null;
+    } else {
+      toast('连接错误：' + err.type);
+    }
+  });
+}
+
+// ★ 玩家列表 UI
+function updatePlayerListUI(){
+  const el = $('playerList');
+  el.innerHTML = '';
+  if (NET.selfId){
+    const d = document.createElement('div');
+    d.className = 'pl-item';
+    d.innerHTML = `<span class="pl-dot" style="background:#5ce1e6"></span>
+      <span class="pl-name pl-you">${NET.name}（你）</span>`;
+    el.appendChild(d);
+  }
+  for (const rp of NET.remotes.values()){
+    const d = document.createElement('div');
+    d.className = 'pl-item';
+    const hex = '#' + rp.color.toString(16).padStart(6, '0');
+    d.innerHTML = `<span class="pl-dot" style="background:${hex}"></span>
+      <span class="pl-name">${rp.name}</span>`;
+    el.appendChild(d);
+  }
+}
+
+// ★ 邮票拾取（联机分支）
+function pickupStamp(c){
+  if (c.collected) return;
+  c.collected = true;
+  c.mesh.visible = false;
+  state.stampsCollected++;
+  state.cash += 25;
+  toast('⭐ 邮票 +$25');
+
+  if (NET.isHost){
+    broadcast({ t: 'pickup', id: c.id, by: NET.selfId }, null);
+  } else if (NET.connected && NET.hostConn && NET.hostConn.open){
+    NET.hostConn.send({ t: 'pickup', id: c.id, by: NET.selfId });
+  }
+}
+
+// ★ 远程玩家碰撞（在 resolveCollisions 末尾调用）
+function resolveRemoteCollisions(){
+  const p = carObj.pos;
+  const R = carObj.radius;
+  for (const rp of NET.remotes.values()){
+    if (!rp.group.visible) continue;
+    const dx = p.x - rp.group.position.x;
+    const dz = p.z - rp.group.position.z;
+    const rr = R + 2.2;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < rr * rr && d2 > 1e-4){
+      const d = Math.sqrt(d2);
+      const nx = dx / d, nz = dz / d;
+      const push = (rr - d) * 0.5;
+      p.x += nx * push;
+      p.z += nz * push;
+      if (Math.abs(carObj.speed) > 6){
+        damageCar(4);
+        carObj.speed *= 0.6;
+      }
+    }
+  }
+}
+
+// ★ 时间同步（主机每 5 秒广播）
+let timeSyncAcc = 0;
+
+/* ============================================================
+   AI 车流（★ 改为确定性随机源 rng()）
+============================================================ */
+const traffic = [];
+
+const aiCarColors = [0xd94f4f, 0x4f7dd9, 0xd9c94f, 0x4fd98a, 0x8a4fd9, 0xd9904f, 0xe0e0e0, 0x6d7a8c];
+const aiCarMats = aiCarColors.map(c => new THREE.MeshStandardMaterial({
+  color:c, roughness:0.45, metalness:0.35
+}));
+const aiGlassMat = new THREE.MeshStandardMaterial({ color:0x2a3b45, roughness:0.12, metalness:0.7 });
+const aiWheelMat = new THREE.MeshStandardMaterial({ color:0x1a1a1a, roughness:0.95 });
+
+const AI_SPEED = {
+  sedan: [8, 13],
+  van:   [7, 10],
+  truck: [5, 8]
+};
+
+function createAICarMesh(typeKey){
+  const g = new THREE.Group();
+  const mat = aiCarMats[Math.floor(rng() * aiCarMats.length)];
+
+  const addBox = (w,h,l,x,y,z,m,shadow=true) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,l), m);
+    mesh.position.set(x,y,z);
+    mesh.castShadow = shadow;
+    g.add(mesh);
+    return mesh;
+  };
+
+  if (typeKey === 'truck'){
+    addBox(2.3, 1.45, 2.0, 0, 1.55, -2.2, mat);
+    addBox(2.4, 2.25, 4.4, 0, 1.95, 1.0, mat);
+    addBox(2.32, 0.62, 0.16, 0, 1.95, -3.2, aiGlassMat, false);
+    addBox(2.1, 0.4, 6.3, 0, 0.72, 0, aiWheelMat, false);
+    for (const wx of [-1.15, 1.15]){
+      for (const wz of [-2.2, 0.9, 2.3]){
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.4, 12), aiWheelMat);
+        w.geometry.rotateZ(Math.PI/2);
+        w.position.set(wx, 0.56, wz);
+        g.add(w);
+      }
+    }
+  } else if (typeKey === 'van'){
+    addBox(2.05, 1.62, 4.9, 0, 1.35, 0, mat);
+    addBox(2.06, 0.62, 1.55, 0, 1.95, -1.55, aiGlassMat, false);
+    addBox(2.07, 0.52, 0.15, 0, 1.9, -2.42, aiGlassMat, false);
+    addBox(2.08, 1.1, 0.14, 0, 1.35, 2.46, aiWheelMat, false);
+    for (const wx of [-1.0, 1.0]){
+      for (const wz of [-1.55, 1.6]){
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.34, 12), aiWheelMat);
+        w.geometry.rotateZ(Math.PI/2);
+        w.position.set(wx, 0.46, wz);
+        g.add(w);
+      }
+    }
+  } else {
+    addBox(1.9, 0.9, 4.2, 0, 0.92, 0, mat);
+    addBox(1.7, 0.72, 2.25, 0, 1.6, 0.2, mat);
+    addBox(1.72, 0.55, 1.95, 0, 1.66, 0.2, aiGlassMat, false);
+    for (const wx of [-0.94, 0.94]){
+      for (const wz of [-1.32, 1.4]){
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12), aiWheelMat);
+        w.geometry.rotateZ(Math.PI/2);
+        w.position.set(wx, 0.42, wz);
+        g.add(w);
+      }
+    }
+  }
+  scene.add(g);
+  return g;
+}
+
+function initTraffic(){
+  const pickType = () => {
+    const r = rng();
+    if (r < 0.58) return 'sedan';
+    if (r < 0.86) return 'van';
+    return 'truck';
+  };
+  const randSpeed = k => AI_SPEED[k][0] + rng() * (AI_SPEED[k][1] - AI_SPEED[k][0]);
+
+  for (const z of HROADS){
+    for (const dir of [1, -1]){
+      if (rng() > 0.82) continue;
+      const tk = pickType();
+      const mesh = createAICarMesh(tk);
+      const laneOffset = dir > 0 ? 3.5 : -3.5;
+      const pos = new THREE.Vector3(-360 + rng()*680, 0, z + laneOffset);
+      mesh.position.copy(pos);
+      mesh.rotation.y = dir > 0 ? -Math.PI/2 : Math.PI/2;
+      traffic.push({
+        mesh, axis:'x', fixed:z, dir,
+        speed: randSpeed(tk), pos, t: rng()*10, type: tk
+      });
+    }
+  }
+  for (const x of VROADS){
+    for (const dir of [1, -1]){
+      if (rng() > 0.82) continue;
+      const tk = pickType();
+      const mesh = createAICarMesh(tk);
+      const laneOffset = dir > 0 ? -3.5 : 3.5;
+      const pos = new THREE.Vector3(x + laneOffset, 0, -360 + rng()*680);
+      mesh.position.copy(pos);
+      mesh.rotation.y = dir > 0 ? Math.PI : 0;
+      traffic.push({
+        mesh, axis:'z', fixed:x, dir,
+        speed: randSpeed(tk), pos, t: rng()*10, type: tk
+      });
+    }
+  }
+}
+initTraffic();
+
+/* ============================================================
+   行人（★ 改为确定性随机源 rng()）
+============================================================ */
+const walkers = [];
+
+const walkerSkinMats = [
+  new THREE.MeshStandardMaterial({ color:0xe0b48c, roughness:0.9 }),
+  new THREE.MeshStandardMaterial({ color:0xc9946a, roughness:0.9 }),
+  new THREE.MeshStandardMaterial({ color:0xa87a52, roughness:0.9 }),
+  new THREE.MeshStandardMaterial({ color:0xf0c8a0, roughness:0.9 })
+];
+const walkerShirtColors = [0x3d7d8a, 0x8a3d5a, 0x7d8a3d, 0x5a3d8a, 0x8a6a3d, 0x3d5a8a];
+const walkerShirtMats = walkerShirtColors.map(c => new THREE.MeshStandardMaterial({ color:c, roughness:0.9 }));
+const walkerPantsMat = new THREE.MeshStandardMaterial({ color:0x38424d, roughness:0.95 });
+
+const walkerTorsoGeo = new THREE.CapsuleGeometry(0.28, 0.62, 4, 8);
+const walkerHeadGeo = new THREE.SphereGeometry(0.24, 10, 8);
+const walkerLegGeo = new THREE.CapsuleGeometry(0.11, 0.55, 4, 6);
+const walkerArmGeo = new THREE.CapsuleGeometry(0.085, 0.45, 4, 6);
+
+function buildWalkers(){
+  for (let i=0;i<14;i++){
+    const g = new THREE.Group();
+    const skin = walkerSkinMats[Math.floor(rng()*walkerSkinMats.length)];
+    const shirt = walkerShirtMats[Math.floor(rng()*walkerShirtMats.length)];
+
+    const torso = new THREE.Mesh(walkerTorsoGeo, shirt);
+    torso.position.y = 1.05; torso.castShadow = true;
+    g.add(torso);
+
+    const head = new THREE.Mesh(walkerHeadGeo, skin);
+    head.position.y = 1.62; head.castShadow = true;
+    g.add(head);
+
+    for (const sx of [-0.16, 0.16]){
+      const leg = new THREE.Mesh(walkerLegGeo, walkerPantsMat);
+      leg.position.set(sx, 0.42, 0);
+      g.add(leg);
+    }
+    for (const sx of [-0.36, 0.36]){
+      const arm = new THREE.Mesh(walkerArmGeo, shirt);
+      arm.position.set(sx, 1.1, 0);
+      arm.rotation.z = sx > 0 ? 0.15 : -0.15;
+      g.add(arm);
+    }
+
+    const onX = rng() < 0.5;
+    let px, pz, dirX, dirZ;
+    if (onX){
+      const z = HROADS[Math.floor(rng()*HROADS.length)];
+      px = -340 + rng()*660;
+      pz = z + (rng() < 0.5 ? -11 : 11);
+      dirX = rng() < 0.5 ? 1 : -1;
+      dirZ = 0;
+    } else {
+      const x = VROADS[Math.floor(rng()*VROADS.length)];
+      px = x + (rng() < 0.5 ? -11 : 11);
+      pz = -340 + rng()*660;
+      dirX = 0;
+      dirZ = rng() < 0.5 ? 1 : -1;
+    }
+
+    g.position.set(px, 0, pz);
+    g.rotation.y = Math.atan2(-dirX, -dirZ);
+    scene.add(g);
+
+    walkers.push({
+      mesh: g,
+      pos: new THREE.Vector3(px, 0, pz),
+      dirX, dirZ,
+      speed: 1.2 + rng()*0.8,
+      phase: rng()*10
+    });
+  }
+}
+buildWalkers();
+
+/* ============================================================
+   任务
+============================================================ */
+const allJobs = [
+  {
+    id:'bread', title:'面包房的订单',
+    desc:'海风面包房的热面包，送到东边海堤公寓的住客手里。',
+    reward: 140,
+    steps: [
+      { x: 0, z: 160, label: '海风面包房' },
+      { x: 280, z: -160, label: '海堤公寓' }
+    ],
+    state: 'active', stepIndex: 0
+  },
+  {
+    id:'meds', title:'药房急件（限时）',
+    desc:'莫罗药房的急件，限时 80 秒送达旧渔具仓！',
+    reward: 220,
+    timeLimit: 80,
+    steps: [
+      { x: -160, z: -160, label: '莫罗药房' },
+      { x: 240, z: 280, label: '旧渔具仓' }
+    ],
+    state: 'active', stepIndex: 0, timer: 0, timerStarted: false
+  },
+  {
+    id:'flowers', title:'潮汐花店的多站订单',
+    desc:'三份花束要送到三个不同地点，按顺序来。',
+    reward: 300,
+    steps: [
+      { x: 160, z: -240, label: '潮汐花店' },
+      { x: -80, z: 160, label: '街角咖啡馆' },
+      { x: 80, z: 320, label: '海湾书店' },
+      { x: -300, z: -80, label: '电车线小屋' }
+    ],
+    state: 'active', stepIndex: 0
+  },
+  {
+    id:'fragile', title:'易碎品专线',
+    desc:'一箱玻璃器皿。途中千万别撞车！',
+    reward: 260,
+    fragile: true,
+    steps: [
+      { x: 240, z: 80, label: '玻璃工坊' },
+      { x: -240, z: -240, label: '画廊仓库' }
+    ],
+    state: 'active', stepIndex: 0, damageTaken: 0
+  },
+  {
+    id:'lost', title:'失踪的邮包',
+    desc:'海堤尽头躺着一个没人认领的邮包——把它送回老邮局。',
+    reward: 320,
+    steps: [
+      { x: 410, z: 0, label: '海堤尽头' },
+      { x: -260, z: -320, label: '老邮局' }
+    ],
+    state: 'active', stepIndex: 0
+  }
+];
+
+function makeMarker(){
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(5.6, 0.32, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0x5ce1e6, transparent:true, opacity:0.9, depthWrite:false })
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.35;
+  g.add(ring);
+
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(5.0, 5.0, 30, 20, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x5ce1e6, transparent:true, opacity:0.13,
+      side:THREE.DoubleSide, depthWrite:false
+    })
+  );
+  beam.position.y = 15;
+  g.add(beam);
+
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+
+for (const job of allJobs){
+  job.marker = makeMarker();
+}
+
+/* ============================================================
+   状态
+============================================================ */
+let savedOwned = ['van'];
+try {
+  const a = JSON.parse(localStorage.getItem('portmorrow_owned') || '["van"]');
+  if (Array.isArray(a)) savedOwned = a.filter(k => VEHICLES[k]);
+} catch(e){}
+if (!savedOwned.includes('van')) savedOwned.push('van');
+
+const state = {
+  cash: 60,
+  durability: 100,
+  fuel: 100,
+  maxFuel: 100,
+  engineLevel: 0,
+  inCar: true,
+  camMode: 0,
+  time: 0,
+  mapOpen: false,
+  jobsDone: 0,
+  stampsCollected: 0,
+  radioChannel: 0,
+  quality: currentQuality,
+  owned: new Set(savedOwned)
+};
+
+function saveOwned(){
+  try { localStorage.setItem('portmorrow_owned', JSON.stringify([...state.owned])); } catch(e){}
+}
+
+const keys = Object.create(null);
+
+/* ============================================================
+   时间应用
+============================================================ */
+let lastEnvHour = -99;
+let _lastShadowHour = -99;
+
+function applyTimeState(){
+  const preset = QUALITY_PRESETS[state.quality];
+
+  sun.color.copy(curTime.sunColor);
+  sun.intensity = curTime.sunInt;
+
+  hemi.color.copy(curTime.hemiSky);
+  hemi.groundColor.copy(curTime.hemiGround);
+  hemi.intensity = curTime.hemiInt;
+
+  fill.color.copy(curTime.fillColor);
+  fill.intensity = curTime.fillInt;
+
+  scene.fog.color.copy(curTime.fog);
+  const fogMul = 1 - curTime.night * 0.28;
+  scene.fog.near = preset.fogNear * fogMul;
+  scene.fog.far  = preset.fogFar  * fogMul;
+
+  skyUniforms.cTop.value.copy(curTime.skyTop);
+  skyUniforms.cMid.value.copy(curTime.skyMid);
+  skyUniforms.cBot.value.copy(curTime.skyBot);
+  skyUniforms.sunColor.value.copy(curTime.sunColor);
+  computeSunDir(gameHour, _sunDir);
+  skyUniforms.sunDir.value.copy(_sunDir);
+
+  if (waterMat){
+    waterMat.uniforms.uSkyTop.value.copy(curTime.skyTop);
+    waterMat.uniforms.uSkyMid.value.copy(curTime.skyMid);
+    waterMat.uniforms.uSkyBot.value.copy(curTime.skyBot);
+    waterMat.uniforms.uDeepColor.value.copy(curTime.waterDeep);
+    waterMat.uniforms.uShallowColor.value.copy(curTime.waterShallow);
+  }
+
+  const n = curTime.night;
+  for (const m of buildingMats) m.emissiveIntensity = n * 1.5;
+  if (streetLampMat) streetLampMat.emissiveIntensity = 0.3 + n * 2.4;
+
+  if (carObj.headlightMats){
+    for (const m of carObj.headlightMats) m.emissiveIntensity = 0.6 + n * 2.4;
+  }
+  if (carObj.spot){
+    carObj.spot.intensity = n * 2.4;
+  }
+
+  if (preset.useEnvMap && Math.abs(gameHour - lastEnvHour) > 1.5){
+    lastEnvHour = gameHour;
+    refreshEnvMap();
+  }
+}
+
+function setGameHour(h, silent){
+  gameHour = ((h % 24) + 24) % 24;
+  sampleTimeFrames(gameHour);
+  applyTimeState();
+  _lastShadowHour = -99;
+  lastEnvHour = -99;
+  updateTimeSlotUI(true);
+}
+
+const TIME_TARGETS = { morning: 7, noon: 12, evening: 18 };
+const TIME_LABEL = { 7: '早晨', 12: '正午', 18: '傍晚' };
+
+let _lastSlot = '';
+function timeSlotOf(h){
+  if (h >= 5 && h < 10) return 'morning';
+  if (h >= 10 && h < 15) return 'noon';
+  if (h >= 15 && h < 20) return 'evening';
+  return '';
+}
+function updateTimeSlotUI(force){
+  const slot = timeSlotOf(gameHour);
+  if (!force && slot === _lastSlot) return;
+  _lastSlot = slot;
+  document.querySelectorAll('.time-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.t === slot);
+  });
+}
+
+/* ============================================================
+   画质切换
+============================================================ */
+function applyQuality(q){
+  if (!QUALITY_PRESETS[q]) q = 'high';
+  state.quality = q;
+  localStorage.setItem('portmorrow_quality', q);
+
+  const preset = QUALITY_PRESETS[q];
+  const prevShadows = renderer.shadowMap.enabled;
+
+  renderer.setPixelRatio(preset.pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  renderer.shadowMap.enabled = preset.shadows;
+  sun.castShadow = preset.shadows;
+  sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+  if (sun.shadow.map){
+    sun.shadow.map.dispose();
+    sun.shadow.map = null;
+  }
+  if (prevShadows !== preset.shadows){
+    scene.traverse(obj => {
+      if (obj.material){
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => m.needsUpdate = true);
+      }
+    });
+  }
+  sun.shadow.needsUpdate = true;
+  _lastShadowHour = -99;
+
+  camera.far = preset.cameraFar;
+  camera.updateProjectionMatrix();
+
+  decorGroup.visible = preset.decorVisible;
+
+  if (waterMat){
+    waterMat.uniforms.uSimple.value = preset.waterSimple ? 1 : 0;
+    waterMat.uniforms.uHighQuality.value = preset.waterHQ ? 1 : 0;
+  }
+
+  facades.forEach(f => {
+    [f.map, f.emissive].forEach(t => {
+      if (t.anisotropy !== preset.anisotropy){
+        t.anisotropy = preset.anisotropy;
+        t.needsUpdate = true;
+      }
+    });
+  });
+
+  if (preset.useEnvMap){
+    refreshEnvMap();
+  } else {
+    clearEnvMap();
+  }
+
+  document.querySelectorAll('.ctrl-btn[data-q]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.q === q);
+  });
+
+  renderer.shadowMap.needsUpdate = true;
+  applyTimeState();
+}
+
+/* ============================================================
+   音频
+============================================================ */
+let audioCtx = null;
+let audioStarted = false;
+
+function startAudioOnce(){
+  if (audioStarted) return;
+  audioStarted = true;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 55;
+    osc.type = 'sine';
+    gain.gain.value = 0.015;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+  } catch(e){
+    console.warn('Audio init failed', e);
+  }
+}
+
+const RADIO_STATIONS = [
+  { name: 'MORROW FM 88.7', sub: '午后慢摇 · 海风特辑' },
+  { name: 'HARBOR JAZZ 92.3', sub: '深夜爵士 · 港口夜色' },
+  { name: 'TIDE WAVE 101.5', sub: '电子浪潮 · 海堤节拍' },
+  { name: 'OLD PIER 105.1', sub: '老码头 · 经典金曲' },
+];
+
+function switchRadio(){
+  state.radioChannel = (state.radioChannel + 1) % RADIO_STATIONS.length;
+  const s = RADIO_STATIONS[state.radioChannel];
+  $('radioName').textContent = s.name;
+  $('radioSub').textContent = s.sub + ' · R 换台';
+  toast(`📻 ${s.name} · ${s.sub}`);
+}
+
+/* ============================================================
+   UI 绑定
+============================================================ */
+document.querySelectorAll('.ctrl-btn[data-q]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startAudioOnce();
+    const q = btn.dataset.q;
+    applyQuality(q);
+    const names = { low:'低', medium:'中', high:'高', extreme:'极高（光追）' };
+    toast(`画质：${names[q]}`);
+  });
+});
+
+document.querySelectorAll('.time-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startAudioOnce();
+    const t = btn.dataset.t;
+    const h = TIME_TARGETS[t] ?? 12;
+    setGameHour(h);
+    if (NET.isHost) broadcast({ t: 'time', h }, null);
+    else if (NET.connected && NET.hostConn && NET.hostConn.open) NET.hostConn.send({ t: 'time', h });
+    toast(`时间跳转到 ${String(h).padStart(2,'0')}:00 · ${TIME_LABEL[h] || ''}`);
+  });
+});
+
+$('btnHost').addEventListener('click', hostRoom);
+$('btnJoin').addEventListener('click', () => joinRoom($('roomCode').value));
+
+/* ============================================================
+   输入
+============================================================ */
+addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+
+  if (!keys[e.code]){
+    startAudioOnce();
+    if (e.code === 'KeyE') handleE();
+    if (e.code === 'KeyV') cycleVehicle();
+    if (e.code === 'KeyC') state.camMode = (state.camMode + 1) % 3;
+    if (e.code === 'KeyM') toggleMap();
+    if (e.code === 'KeyR') switchRadio();
+    if (e.code === 'KeyT') cycleTimeOfDay();
+  }
+  keys[e.code] = true;
+});
+
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('pointerdown', startAudioOnce);
+
+function cycleTimeOfDay(){
+  const targets = [7, 12, 18];
+  const next = targets.find(t => t > gameHour + 0.4);
+  const target = next === undefined ? targets[0] : next;
+  setGameHour(target);
+  if (NET.isHost) broadcast({ t: 'time', h: target }, null);
+  else if (NET.connected && NET.hostConn && NET.hostConn.open) NET.hostConn.send({ t: 'time', h: target });
+  toast(`时间跳转到 ${String(target).padStart(2,'0')}:00 · ${TIME_LABEL[target] || ''}`);
+}
+
+/* ============================================================
+   交互
+============================================================ */
+function nearGarage(){
+  return dist2(carObj.pos.x, carObj.pos.z, GARAGE.x, GARAGE.z) < GARAGE.r * GARAGE.r;
+}
+
+function nearGas(){
+  for (const s of GAS_STATIONS){
+    if (dist2(carObj.pos.x, carObj.pos.z, s.x, s.z) < s.r * s.r) return s;
+  }
+  return null;
+}
+
+function handleE(){
+  if (state.inCar){
+    if (nearGarage()){
+      if (state.durability < 99.5){
+        const cost = Math.ceil((100 - state.durability) * 0.9);
+        if (state.cash >= cost){
+          state.cash -= cost;
+          state.durability = 100;
+          toast(`🔧 修好了！花费 $${cost}`);
+        } else toast(`现金不够，需要 $${cost}`);
+        return;
+      }
+      if (state.fuel < state.maxFuel - 0.5){
+        const cost = Math.ceil((state.maxFuel - state.fuel) * 0.6);
+        if (state.cash >= cost){
+          state.cash -= cost;
+          state.fuel = state.maxFuel;
+          toast(`⛽ 加满油！花费 $${cost}`);
+        } else toast(`现金不够，需要 $${cost}`);
+        return;
+      }
+      const upCost = 250 + state.engineLevel * 150;
+      if (state.engineLevel < 3){
+        if (state.cash >= upCost){
+          state.cash -= upCost;
+          state.engineLevel++;
+          state.maxFuel += 20;
+          state.fuel = state.maxFuel;
+          toast(`🚀 引擎升级 Lv.${state.engineLevel}！最高速度提升，油箱 +20`);
+        } else toast(`升级引擎需要 $${upCost}`);
+      } else {
+        toast('车辆已满级，尽情驰骋吧');
+      }
+      return;
+    }
+    const gas = nearGas();
+    if (gas){
+      if (state.fuel < state.maxFuel - 0.5){
+        const cost = Math.ceil((state.maxFuel - state.fuel) * 0.6);
+        if (state.cash >= cost){
+          state.cash -= cost;
+          state.fuel = state.maxFuel;
+          toast(`⛽ 加满油！花费 $${cost}`);
+        } else toast(`现金不够，需要 $${cost}`);
+      } else {
+        toast('油箱还是满的');
+      }
+      return;
+    }
+    exitCar();
+  } else {
+    if (dist2(player.pos.x, player.pos.z, carObj.pos.x, carObj.pos.z) < 64){
+      enterCar();
+    } else {
+      toast('离车太远了');
+    }
+  }
+}
+
+function exitCar(){
+  if (Math.abs(carObj.speed) > 13){ toast('先减速再下车吧'); return; }
+  state.inCar = false;
+  carObj.speed = 0;
+
+  const fx = -Math.sin(carObj.heading);
+  const fz = -Math.cos(carObj.heading);
+  player.pos.set(carObj.pos.x + fz*2.9, 0, carObj.pos.z - fx*2.9);
+  player.heading = carObj.heading;
+  player.mesh.visible = true;
+  player.mesh.position.set(player.pos.x, 0, player.pos.z);
+  player.mesh.rotation.y = player.heading;
+  toast('已下车 · 靠近车辆按 E 上车');
+}
+
+function enterCar(){
+  state.inCar = true;
+  player.mesh.visible = false;
+  carObj.speed = 0;
+  toast(`上车：${VEHICLES[carObj.type].name}，出发！`);
+}
+
+/* ============================================================
+   换车
+============================================================ */
+function cycleVehicle(){
+  if (!state.inCar){ toast('先上车再换车吧'); return; }
+  if (!nearGarage()){ toast('回到 MORROW 车库才能换车'); return; }
+
+  const order = Object.keys(VEHICLES);
+  const start = order.indexOf(carObj.type);
+
+  for (let k = 1; k <= order.length; k++){
+    const key = order[(start + k) % order.length];
+    const spec = VEHICLES[key];
+    if (key === carObj.type) continue;
+
+    if (state.owned.has(key)){
+      switchVehicle(key);
+      toast(`🚗 换车：${spec.name} · 极速 ${Math.round(spec.maxSpeed*3.6)} km/h`);
+      return;
+    }
+    if (state.cash >= spec.price){
+      state.cash -= spec.price;
+      state.owned.add(key);
+      saveOwned();
+      switchVehicle(key);
+      toast(`🛒 购入 ${spec.name} · -$${spec.price} · 极速 ${Math.round(spec.maxSpeed*3.6)} km/h`);
+      return;
+    }
+  }
+
+  const cheapest = order
+    .filter(k => !state.owned.has(k))
+    .sort((a,b) => VEHICLES[a].price - VEHICLES[b].price)[0];
+
+  if (cheapest){
+    toast(`下一辆：${VEHICLES[cheapest].name} 需 $${VEHICLES[cheapest].price}（现金 $${Math.floor(state.cash)}）`);
+  } else {
+    toast('所有车辆已拥有，尽情体验不同极速！');
+  }
+}
+
+/* ============================================================
+   Toast / 提示
+============================================================ */
+let toastTimer = 0;
+const toastEl = $('toast');
+
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  toastTimer = 3.0;
+}
+
+const ctxHintEl = $('ctxHint');
+let ctxHintTimer = 0;
+let lastCtxMsg = '';
+function ctxHint(msg){
+  if (msg !== lastCtxMsg){
+    ctxHintEl.textContent = msg;
+    lastCtxMsg = msg;
+  }
+  ctxHintEl.classList.add('show');
+  ctxHintTimer = 0.35;
+}
+
+/* ============================================================
+   碰撞与损伤
+============================================================ */
+function damageCar(amount){
+  if (amount <= 0) return;
+  const before = state.durability;
+  state.durability = Math.max(0, state.durability - amount);
+  for (const job of allJobs){
+    if (job.fragile && job.state === 'active' && job.stepIndex > 0){
+      job.damageTaken += (before - state.durability);
+      if (job.damageTaken > 18){
+        job.state = 'failed';
+        toast(`💔 ${job.title} 失败——货品碎了！`);
+        if (NET.isHost){
+          broadcast({
+            t: 'jobs',
+            jobs: [{ id: job.id, state: job.state, stepIndex: job.stepIndex }]
+          }, null);
+        }
+      }
+    }
+  }
+}
+
+function resolveCollisions(){
+  const p = carObj.pos;
+  const R = carObj.radius;
+
+  for (const b of colliders){
+    const dx = p.x - b.x;
+    const dz = p.z - b.z;
+    const cx = clamp(dx, -b.hx, b.hx);
+    const cz = clamp(dz, -b.hz, b.hz);
+    const ox = dx - cx;
+    const oz = dz - cz;
+    const d2v = ox*ox + oz*oz;
+
+    if (d2v < R*R){
+      let nx, nz, pen;
+      if (d2v > 1e-6){
+        const d = Math.sqrt(d2v);
+        nx = ox / d; nz = oz / d;
+        pen = R - d;
+      } else {
+        const px = b.hx - Math.abs(dx);
+        const pz = b.hz - Math.abs(dz);
+        if (px < pz){ nx = Math.sign(dx) || 1; nz = 0; pen = px + R; }
+        else        { nx = 0; nz = Math.sign(dz) || 1; pen = pz + R; }
+      }
+      p.x += nx * pen;
+      p.z += nz * pen;
+
+      const impact = Math.abs(carObj.speed);
+      if (impact > 4){
+        damageCar(clamp(impact * 0.85, 0, 22));
+        carObj.speed *= 0.3;
+      } else {
+        carObj.speed *= 0.82;
+      }
+    }
+  }
+
+  for (const t of traffic){
+    if (!t.mesh.visible) continue;
+    const dx = p.x - t.pos.x;
+    const dz = p.z - t.pos.z;
+    if (dx*dx + dz*dz < 14){
+      const d = Math.sqrt(dx*dx + dz*dz) || 1;
+      const nx = dx/d, nz = dz/d;
+      p.x += nx * 0.6;
+      p.z += nz * 0.6;
+      if (Math.abs(carObj.speed) > 6){
+        damageCar(8);
+        carObj.speed *= 0.5;
+      }
+    }
+  }
+
+  if (p.x > LAND.x1 - 3){
+    if (!(Math.abs(p.z) < PIER.z0 - 0.8 && p.x < PIER.x1 - 4)){
+      p.x = LAND.x1 - 3;
+      if (Math.abs(carObj.speed) > 5){ damageCar(6); }
+      carObj.speed *= 0.4;
+    }
+  }
+  p.x = Math.max(p.x, LAND.x0 + 5);
+  p.x = Math.min(p.x, PIER.x1 - 4);
+  p.z = clamp(p.z, LAND.z0 + 5, LAND.z1 - 5);
+
+  if (p.x > PIER.x1 - 6){
+    p.x = PIER.x1 - 6;
+    carObj.speed *= 0.4;
+  }
+
+  // ★ 远程玩家碰撞
+  resolveRemoteCollisions();
+}
+
+/* ============================================================
+   车辆物理
+============================================================ */
+const REV_SPEED = -11;
+
+function updateCar(dt){
+  const spec = VEHICLES[carObj.type];
+
+  const throttle = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0);
+  const steerInput = ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) - ((keys.KeyD || keys.ArrowRight) ? 1 : 0);
+  const handbrake = !!keys.Space;
+  const boost = !!(keys.ShiftLeft || keys.ShiftRight);
+
+  const wounded = state.durability <= 0;
+  const noFuel = state.fuel <= 0;
+  const engineMul = 1 + state.engineLevel * 0.14;
+  const topSpeed = wounded || noFuel ? 8 : (boost ? spec.boost : spec.maxSpeed) * engineMul;
+
+  if (throttle > 0){
+    if (carObj.speed < topSpeed){
+      carObj.speed += spec.acc * (boost && !wounded && !noFuel ? 1.7 : 1) * dt;
+    }
+  } else if (throttle < 0){
+    carObj.speed -= spec.acc * dt;
+  }
+
+  carObj.speed -= carObj.speed * 0.58 * dt;
+  if (handbrake) carObj.speed -= carObj.speed * 3.6 * dt;
+  if (throttle === 0 && Math.abs(carObj.speed) < 0.25) carObj.speed = 0;
+
+  carObj.speed = clamp(carObj.speed, REV_SPEED, topSpeed);
+
+  if (!noFuel){
+    const fuelUse = Math.abs(carObj.speed) * dt * spec.fuelUse;
+    state.fuel = Math.max(0, state.fuel - fuelUse);
+    if (state.fuel <= 0){
+      toast('⛽ 油表空了！找个加油站');
+    }
+  }
+
+  const targetSteer = steerInput * (handbrake ? 1.0 : spec.steer);
+  carObj.steer += (targetSteer - carObj.steer) * Math.min(1, dt * 7.5);
+
+  const speedRatio = Math.min(1, Math.abs(carObj.speed) / 13);
+  const dirSign = carObj.speed < 0 ? -1 : 1;
+  const turnRate = spec.turn * carObj.steer * speedRatio * dirSign;
+  carObj.heading += turnRate * dt;
+
+  const fx = -Math.sin(carObj.heading);
+  const fz = -Math.cos(carObj.heading);
+  carObj.pos.x += fx * carObj.speed * dt;
+  carObj.pos.z += fz * carObj.speed * dt;
+
+  resolveCollisions();
+
+  carObj.mesh.position.set(carObj.pos.x, 0, carObj.pos.z);
+  carObj.mesh.rotation.y = carObj.heading;
+
+  const lean = clamp(carObj.steer * speedRatio * 0.09, -0.09, 0.09);
+  carObj.mesh.rotation.z = -lean;
+
+  for (const w of carObj.wheels){
+    w.rotation.x -= carObj.speed * dt / (carObj.wheelRadius || 0.52);
+  }
+
+  carObj.mesh.position.y = Math.sin(state.time * 14) * 0.012 * speedRatio;
+}
+
+/* ============================================================
+   步行
+============================================================ */
+const _wF = new THREE.Vector3();
+const _wR = new THREE.Vector3();
+
+function updateWalker(dt){
+  _wF.subVectors(player.pos, camera.position);
+  _wF.y = 0;
+  if (_wF.lengthSq() < 1e-4) _wF.set(0,0,-1);
+  _wF.normalize();
+  _wR.set(-_wF.z, 0, _wF.x);
+
+  let mx = 0, mz = 0;
+  if (keys.KeyW || keys.ArrowUp)    { mx += _wF.x; mz += _wF.z; }
+  if (keys.KeyS || keys.ArrowDown)  { mx -= _wF.x; mz -= _wF.z; }
+  if (keys.KeyD || keys.ArrowRight) { mx += _wR.x; mz += _wR.z; }
+  if (keys.KeyA || keys.ArrowLeft)  { mx -= _wR.x; mz -= _wR.z; }
+
+  const len = Math.hypot(mx, mz);
+  if (len > 0.001){
+    mx /= len; mz /= len;
+    const spd = 5.6;
+    player.pos.x += mx * spd * dt;
+    player.pos.z += mz * spd * dt;
+    player.heading = Math.atan2(-mx, -mz);
+  }
+
+  for (const b of colliders){
+    const dx = player.pos.x - b.x;
+    const dz = player.pos.z - b.z;
+    const cx = clamp(dx, -b.hx, b.hx);
+    const cz = clamp(dz, -b.hz, b.hz);
+    const ox = dx - cx, oz = dz - cz;
+    const d2v = ox*ox + oz*oz;
+    const R = 0.8;
+    if (d2v < R*R){
+      if (d2v > 1e-6){
+        const d = Math.sqrt(d2v);
+        player.pos.x += (ox/d) * (R - d);
+        player.pos.z += (oz/d) * (R - d);
+      } else {
+        player.pos.x += 0.5;
+      }
+    }
+  }
+
+  player.pos.x = clamp(player.pos.x, LAND.x0 + 6, LAND.x1 - 4);
+  player.pos.z = clamp(player.pos.z, LAND.z0 + 6, LAND.z1 - 6);
+
+  player.mesh.position.set(player.pos.x, 0, player.pos.z);
+  player.mesh.rotation.y = player.heading;
+
+  if (len > 0.001){
+    player.mesh.position.y = Math.abs(Math.sin(state.time * 9.5)) * 0.07;
+  } else {
+    player.mesh.position.y = 0;
+  }
+}
+
+/* ============================================================
+   任务推进
+============================================================ */
+let jobCooldown = 0;
+
+function advanceJob(job){
+  if (job.timeLimit && !job.timerStarted){
+    job.timer = job.timeLimit;
+    job.timerStarted = true;
+  }
+  job.stepIndex++;
+  job._reported = false;
+
+  if (job.stepIndex >= job.steps.length){
+    job.state = 'done';
+    job.marker.visible = false;
+    state.cash += job.reward;
+    state.jobsDone++;
+    toast(`✅ ${job.title} 完成！+$${job.reward}`);
+  } else {
+    const next = job.steps[job.stepIndex];
+    toast(`✅ 前往下一站：${next.label}`);
+  }
+}
+
+function updateJobs(dt){
+  jobCooldown = Math.max(0, jobCooldown - dt);
+  const ref = state.inCar ? carObj.pos : player.pos;
+
+  for (const job of allJobs){
+    if (job.state !== 'active') continue;
+
+    // ★ 限时任务计时（仅主机 / 单机推进，客户端靠广播同步）
+    if (job.timerStarted && job.timeLimit){
+      if (!NET.connected || NET.isHost){
+        job.timer -= dt;
+        if (job.timer <= 0){
+          job.state = 'failed';
+          job.marker.visible = false;
+          if (NET.isHost){
+            broadcast({
+              t: 'jobs',
+              jobs: [{ id: job.id, state: job.state, stepIndex: job.stepIndex }]
+            }, null);
+          }
+          toast(`⏰ ${job.title} 超时失败`);
+          continue;
+        }
+      }
+    }
+
+    const step = job.steps[job.stepIndex];
+    if (!step) continue;
+
+    // 更新标记位置
+    job.marker.visible = true;
+    job.marker.position.set(step.x, 0, step.z);
+    job.marker.children[0].rotation.z = state.time * 0.8;
+
+    // 距离检测
+    const d2 = dist2(ref.x, ref.z, step.x, step.z);
+    if (d2 < 64 && jobCooldown <= 0){
+      if (NET.connected && !NET.isHost){
+        // ★ 客户端上报意图，由主机推进
+        if (!job._reported){
+          job._reported = true;
+          NET.hostConn.send({ t: 'jobStep', jobId: job.id, step: job.stepIndex });
+          jobCooldown = 0.5;
+        }
+      } else {
+        // 单机 / 主机直接推进
+        advanceJob(job);
+        if (NET.isHost){
+          broadcast({
+            t: 'jobs',
+            jobs: [{ id: job.id, state: job.state, stepIndex: job.stepIndex }]
+          }, null);
+        }
+        jobCooldown = 0.5;
+      }
+    }
+  }
+}
+
+/* ============================================================
+   收集品更新
+============================================================ */
+function updateCollectibles(dt){
+  const ref = state.inCar ? carObj.pos : player.pos;
+  for (const c of collectibles){
+    if (c.collected) continue;
+    c.mesh.rotation.y += dt * 1.5;
+    c.mesh.position.y = Math.sin(state.time * 2 + c.pos.x) * 0.3;
+    if (dist2(ref.x, ref.z, c.pos.x, c.pos.z) < 16){
+      pickupStamp(c);
+    }
+  }
+}
+
+/* ============================================================
+   AI 车流更新
+============================================================ */
+function updateTraffic(dt){
+  for (const t of traffic){
+    t.pos[t.axis] += t.dir * t.speed * dt;
+    const limit = t.dir > 0 ? 340 : -340;
+    if (t.axis === 'x'){
+      if (t.pos.x > 340) t.pos.x = -340;
+      if (t.pos.x < -340) t.pos.x = 340;
+    } else {
+      if (t.pos.z > 340) t.pos.z = -340;
+      if (t.pos.z < -340) t.pos.z = 340;
+    }
+    t.mesh.position.copy(t.pos);
+  }
+}
+
+/* ============================================================
+   行人更新
+============================================================ */
+function updateWalkers(dt){
+  for (const w of walkers){
+    w.pos.x += w.dirX * w.speed * dt;
+    w.pos.z += w.dirZ * w.speed * dt;
+    if (w.pos.x > 340) w.pos.x = -340;
+    if (w.pos.x < -340) w.pos.x = 340;
+    if (w.pos.z > 340) w.pos.z = -340;
+    if (w.pos.z < -340) w.pos.z = 340;
+    w.mesh.position.set(w.pos.x, 0, w.pos.z);
+    w.phase += dt * 6;
+    w.mesh.position.y = Math.abs(Math.sin(w.phase)) * 0.05;
+  }
+}
+
+/* ============================================================
+   摄像机
+============================================================ */
+function updateCamera(dt){
+  const p = state.inCar ? carObj.pos : player.pos;
+  const h = state.inCar ? carObj.heading : player.heading;
+  const fx = -Math.sin(h), fz = -Math.cos(h);
+  const rx = Math.cos(h), rz = -Math.sin(h);
+
+  let px, py, pz, tx, ty, tz;
+
+  if (state.camMode === 0){
+    const dist = state.inCar ? 12 : 8;
+    const height = state.inCar ? 5 : 3.5;
+    px = p.x - fx * dist;
+    py = height;
+    pz = p.z - fz * dist;
+    tx = p.x + fx * 3;
+    ty = 1.5;
+    tz = p.z + fz * 3;
+  } else if (state.camMode === 1){
+    px = p.x + rx * 14;
+    py = 6;
+    pz = p.z + rz * 14;
+    tx = p.x;
+    ty = 1.5;
+    tz = p.z;
+  } else {
+    px = p.x;
+    py = 28;
+    pz = p.z + 0.1;
+    tx = p.x;
+    ty = 0;
+    tz = p.z;
+  }
+
+  const k = 1 - Math.exp(-5 * dt);
+  camera.position.x += (px - camera.position.x) * k;
+  camera.position.y += (py - camera.position.y) * k;
+  camera.position.z += (pz - camera.position.z) * k;
+  camera.lookAt(tx, ty, tz);
+}
+
+/* ============================================================
+   HUD 更新
+============================================================ */
+function updateHUD(){
+  $('cash').textContent = '$' + Math.floor(state.cash);
+
+  const dur = state.durability;
+  $('dur').textContent = Math.round(dur) + '%';
+  $('durbar').style.width = dur + '%';
+  $('durbar').style.background = dur < 30 ? '#ff6b6b' : (dur < 60 ? '#ffb347' : '#5fd18b');
+
+  const fuelPct = state.fuel / state.maxFuel * 100;
+  $('fuel').textContent = Math.round(fuelPct) + '%';
+  $('fuelbar').style.width = fuelPct + '%';
+
+  const h = Math.floor(gameHour);
+  const m = Math.floor((gameHour - h) * 60);
+  $('clock').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+
+  const spd = Math.abs(carObj.speed) * 3.6;
+  $('spd').textContent = Math.round(spd);
+  const spec = VEHICLES[carObj.type];
+  const maxSpd = spec.boost * 3.6;
+  $('spdbar').style.width = Math.min(100, spd / maxSpd * 100) + '%';
+  $('spdbar').style.background = spd > maxSpd * 0.85 ? '#ffb347' : '#5ce1e6';
+}
+
+/* ============================================================
+   上下文提示
+============================================================ */
+function updateContextHint(){
+  if (state.inCar){
+    if (nearGarage()){
+      if (state.durability < 99.5){
+        const cost = Math.ceil((100 - state.durability) * 0.9);
+        ctxHint(`按 E 修车（$${cost}）`);
+      } else if (state.fuel < state.maxFuel - 0.5){
+        const cost = Math.ceil((state.maxFuel - state.fuel) * 0.6);
+        ctxHint(`按 E 加油（$${cost}）`);
+      } else if (state.engineLevel < 3){
+        const upCost = 250 + state.engineLevel * 150;
+        ctxHint(`按 E 升级引擎（$${upCost}）· 或 V 换车`);
+      } else {
+        ctxHint('按 V 换车');
+      }
+    } else if (nearGas()){
+      ctxHint('按 E 加油');
+    }
+  } else {
+    if (dist2(player.pos.x, player.pos.z, carObj.pos.x, carObj.pos.z) < 64){
+      ctxHint('按 E 上车');
+    }
+  }
+}
+
+/* ============================================================
+   小地图
+============================================================ */
+const mmCanvas = $('minimap');
+const mmCtx = mmCanvas.getContext('2d');
+
+function worldToMinimap(x, z, W, H){
+  const scaleX = W / MAP_SPAN;
+  const scaleZ = H / MAP_SPAN;
+  return [
+    (x - MAP_CX + MAP_SPAN / 2) * scaleX,
+    (z - MAP_CZ + MAP_SPAN / 2) * scaleZ
+  ];
+}
+
+function drawMinimap(){
+  const ctx = mmCtx;
+  const W = mmCanvas.width, H = mmCanvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // 背景
+  ctx.fillStyle = '#12242c';
+  ctx.fillRect(0, 0, W, H);
+
+  // 陆地
+  const [lx, lz] = worldToMinimap(LAND.x0, LAND.z0, W, H);
+  const lw = (LAND.x1 - LAND.x0) * (W / MAP_SPAN);
+  const lh = (LAND.z1 - LAND.z0) * (H / MAP_SPAN);
+  ctx.fillStyle = '#1a2e24';
+  ctx.fillRect(lx, lz, lw, lh);
+
+  // 码头
+  const [px, pz] = worldToMinimap(PIER.x0, PIER.z0, W, H);
+  ctx.fillStyle = '#5a4a3a';
+  ctx.fillRect(px, pz, (PIER.x1 - PIER.x0) * (W / MAP_SPAN), (PIER.z1 - PIER.z0) * (H / MAP_SPAN));
+
+  // 道路
+  ctx.strokeStyle = '#4b5560';
+  ctx.lineWidth = 4;
+  for (const x of VROADS){
+    const [x1, z1] = worldToMinimap(x, LAND.z0, W, H);
+    const [x2, z2] = worldToMinimap(x, LAND.z1, W, H);
+    ctx.beginPath();
+    ctx.moveTo(x1, z1);
+    ctx.lineTo(x2, z2);
+    ctx.stroke();
+  }
+  for (const z of HROADS){
+    const [x1, z1] = worldToMinimap(LAND.x0, z, W, H);
+    const [x2, z2] = worldToMinimap(LAND.x1, z, W, H);
+    ctx.beginPath();
+    ctx.moveTo(x1, z1);
+    ctx.lineTo(x2, z2);
+    ctx.stroke();
+  }
+
+  // 车库
+  {
+    const [gx, gz] = worldToMinimap(GARAGE.x, GARAGE.z, W, H);
+    ctx.fillStyle = '#6ba8ff';
+    ctx.beginPath();
+    ctx.arc(gx, gz, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 加油站
+  for (const s of GAS_STATIONS){
+    const [gx, gz] = worldToMinimap(s.x, s.z, W, H);
+    ctx.fillStyle = '#7fd8a0';
+    ctx.beginPath();
+    ctx.arc(gx, gz, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 邮票
+  for (const c of collectibles){
+    if (c.collected) continue;
+    const [cx, cz] = worldToMinimap(c.pos.x, c.pos.z, W, H);
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath();
+    ctx.arc(cx, cz, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 任务标记
+  for (const job of allJobs){
+    if (job.state !== 'active') continue;
+    const step = job.steps[job.stepIndex];
+    if (!step) continue;
+    const [jx, jz] = worldToMinimap(step.x, step.z, W, H);
+    ctx.fillStyle = job.stepIndex === 0 ? '#5ce1e6' : '#ffb347';
+    ctx.beginPath();
+    ctx.arc(jx, jz, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 远程玩家
+  for (const rp of NET.remotes.values()){
+    const [rx, rz] = worldToMinimap(rp.group.position.x, rp.group.position.z, W, H);
+    const hex = '#' + rp.color.toString(16).padStart(6, '0');
+    ctx.fillStyle = hex;
+    ctx.beginPath();
+    ctx.arc(rx, rz, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 玩家
+  const ref = state.inCar ? carObj.pos : player.pos;
+  const h = state.inCar ? carObj.heading : player.heading;
+  const [ux, uz] = worldToMinimap(ref.x, ref.z, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(ux, uz, 10, 0, Math.PI * 2);
+  ctx.fill();
+  const fx = -Math.sin(h), fz = -Math.cos(h);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(ux, uz);
+  ctx.lineTo(ux + fx * 22, uz + fz * 22);
+  ctx.stroke();
+}
+
+/* ============================================================
+   大地图
+============================================================ */
+const bigMapCanvas = $('bigmap');
+const bigMapCtx = bigMapCanvas.getContext('2d');
+
+function drawBigMap(){
+  const ctx = bigMapCtx;
+  const W = bigMapCanvas.width, H = bigMapCanvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.fillStyle = '#0c1a20';
+  ctx.fillRect(0, 0, W, H);
+
+  const scale = Math.min(W, H) / MAP_SPAN;
+  const offX = W / 2 - MAP_CX * scale;
+  const offZ = H / 2 - MAP_CZ * scale;
+  const toX = x => x * scale + offX;
+  const toZ = z => z * scale + offZ;
+
+  // 陆地
+  ctx.fillStyle = '#1a2e24';
+  ctx.fillRect(toX(LAND.x0), toZ(LAND.z0), (LAND.x1 - LAND.x0) * scale, (LAND.z1 - LAND.z0) * scale);
+
+  // 码头
+  ctx.fillStyle = '#5a4a3a';
+  ctx.fillRect(toX(PIER.x0), toZ(PIER.z0), (PIER.x1 - PIER.x0) * scale, (PIER.z1 - PIER.z0) * scale);
+
+  // 道路
+  ctx.strokeStyle = '#4b5560';
+  ctx.lineWidth = 2.5;
+  for (const x of VROADS){
+    ctx.beginPath();
+    ctx.moveTo(toX(x), toZ(LAND.z0));
+    ctx.lineTo(toX(x), toZ(LAND.z1));
+    ctx.stroke();
+  }
+  for (const z of HROADS){
+    ctx.beginPath();
+    ctx.moveTo(toX(LAND.x0), toZ(z));
+    ctx.lineTo(toX(LAND.x1), toZ(z));
+    ctx.stroke();
+  }
+
+  // 车库
+  ctx.fillStyle = '#6ba8ff';
+  ctx.beginPath();
+  ctx.arc(toX(GARAGE.x), toZ(GARAGE.z), 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 加油站
+  for (const s of GAS_STATIONS){
+    ctx.fillStyle = '#7fd8a0';
+    ctx.beginPath();
+    ctx.arc(toX(s.x), toZ(s.z), 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 邮票
+  for (const c of collectibles){
+    if (c.collected) continue;
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath();
+    ctx.arc(toX(c.pos.x), toZ(c.pos.z), 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 任务标记（带脉冲）
+  for (const job of allJobs){
+    if (job.state !== 'active') continue;
+    const step = job.steps[job.stepIndex];
+    if (!step) continue;
+    const jx = toX(step.x), jz = toZ(step.z);
+    ctx.fillStyle = job.stepIndex === 0 ? '#5ce1e6' : '#ffb347';
+    ctx.beginPath();
+    ctx.arc(jx, jz, 7, 0, Math.PI * 2);
+    ctx.fill();
+    const pulse = 0.7 + 0.3 * Math.sin(state.time * 3);
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.arc(jx, jz, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 远程玩家
+  for (const rp of NET.remotes.values()){
+    const hex = '#' + rp.color.toString(16).padStart(6, '0');
+    ctx.fillStyle = hex;
+    ctx.beginPath();
+    ctx.arc(toX(rp.group.position.x), toZ(rp.group.position.z), 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 玩家
+  const ref = state.inCar ? carObj.pos : player.pos;
+  const h = state.inCar ? carObj.heading : player.heading;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(toX(ref.x), toZ(ref.z), 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  const fx = -Math.sin(h), fz = -Math.cos(h);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(toX(ref.x), toZ(ref.z));
+  ctx.lineTo(toX(ref.x + fx * 30), toZ(ref.z + fz * 30));
+  ctx.stroke();
+}
+
+function toggleMap(){
+  state.mapOpen = !state.mapOpen;
+  $('mapOverlay').classList.toggle('on', state.mapOpen);
+  if (state.mapOpen) drawBigMap();
+}
+
+/* ============================================================
+   任务面板更新
+============================================================ */
+function updateQuestPanel(){
+  const panel = $('p-quest');
+  const titleEl = $('questTitle');
+  const descEl = $('questDesc');
+  const metaEl = $('questMeta');
+
+  // 找到第一个进行中的任务
+  let active = null;
+  for (const job of allJobs){
+    if (job.state === 'active'){ active = job; break; }
+  }
+
+  if (!active){
+    panel.className = 'panel idle';
+    titleEl.textContent = '自由漫游';
+    descEl.textContent = '所有差事已完成，继续探索 Port Morrow 吧。';
+    metaEl.innerHTML = '';
+    return;
+  }
+
+  panel.className = 'panel';
+  if (active.fragile) panel.classList.add('fragile');
+  if (active.id === 'lost') panel.classList.add('lost');
+  if (active.stepIndex > 0) panel.classList.add('deliver');
+
+  titleEl.textContent = active.title;
+  descEl.textContent = active.desc;
+
+  const step = active.steps[active.stepIndex];
+  const nextStep = active.steps[active.stepIndex + 1];
+  const ref = state.inCar ? carObj.pos : player.pos;
+  const dist = Math.sqrt(dist2(ref.x, ref.z, step.x, step.z));
+
+  let meta = `<span class="dist">📍 ${step.label} · ${Math.round(dist)}m</span>`;
+  if (nextStep){
+    meta += `<span>下一站：${nextStep.label}</span>`;
+  }
+  if (active.timeLimit && active.timerStarted){
+    meta += `<span class="timer">⏱ ${Math.max(0, Math.ceil(active.timer))}s</span>`;
+  }
+  if (active.fragile && active.stepIndex > 0){
+    meta += `<span class="frag">💥 损坏 ${Math.round(active.damageTaken)}/18</span>`;
+  }
+  if (active.state === 'failed'){
+    meta += `<span style="color:#ff6b6b">失败</span>`;
+  }
+  metaEl.innerHTML = meta;
+}
+
+/* ============================================================
+   初始化
+============================================================ */
+switchVehicle(carObj.type);
+carObj.pos.set(-100, 0, 0);
+carObj.heading = -Math.PI / 2;
+
+setGameHour(18, true);
+applyQuality(state.quality);
+
+/* ============================================================
+   主循环
+============================================================ */
+const clock = new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  state.time += dt;
+
+  // ★ 时间推进（主机 / 单机）
+  if (!NET.connected || NET.isHost){
+    gameHour += dt / 60;   // 60 秒 = 游戏内 1 小时
+    if (gameHour >= 24) gameHour -= 24;
+    sampleTimeFrames(gameHour);
+    applyTimeState();
+  }
+
+  // 玩家物理
+  if (state.inCar) updateCar(dt);
+  else updateWalker(dt);
+
+  // 远程玩家平滑
+  updateRemotes(dt);
+
+  // 联机发送
+  netTick(dt);
+
+  // ★ 主机时间同步（每 5 秒）
+  if (NET.isHost){
+    timeSyncAcc += dt;
+    if (timeSyncAcc > 5){
+      timeSyncAcc = 0;
+      broadcast({ t: 'time', h: +gameHour.toFixed(3) }, null);
+    }
+  }
+
+  // 任务 & 收集品 & 环境
+  updateJobs(dt);
+  updateCollectibles(dt);
+  updateTraffic(dt);
+  updateWalkers(dt);
+
+  // 相机
+  updateCamera(dt);
+
+  // 水面 / 天空时间
+  if (waterMat) waterMat.uniforms.uTime.value = state.time;
+
+  // HUD
+  updateHUD();
+  updateQuestPanel();
+
+  // 小地图 & 大地图
+  drawMinimap();
+  if (state.mapOpen) drawBigMap();
+
+  // Toast / 提示 计时
+  if (toastTimer > 0){
+    toastTimer -= dt;
+    if (toastTimer <= 0) toastEl.classList.remove('show');
+  }
+  if (ctxHintTimer > 0){
+    ctxHintTimer -= dt;
+    if (ctxHintTimer <= 0) ctxHintEl.classList.remove('show');
+  }
+  updateContextHint();
+
+  // ★ 阴影 / 太阳位置（时间变化时更新）
+  if (Math.abs(gameHour - _lastShadowHour) > 0.05){
+    _lastShadowHour = gameHour;
+    sun.shadow.needsUpdate = true;
+    const a = (gameHour - 6) / 12 * Math.PI;
+    const sx = Math.cos(a) * 300;
+    const sy = Math.max(Math.sin(a), 0.1) * 200;
+    sun.position.set(sx, sy, 200);
+    sun.target.position.set(0, 0, 0);
+    sun.target.updateMatrixWorld();
+  }
+
+  // 时间槽 UI
+  updateTimeSlotUI();
+
+  renderer.render(scene, camera);
+}
+
+/* ============================================================
+   窗口尺寸
+============================================================ */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================
+   启动
+============================================================ */
+animate();
+</script>
+</body>
+</html>
